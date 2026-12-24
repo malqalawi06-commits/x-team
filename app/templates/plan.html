@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}خطتي{% endblock %}
+{% block content %}
+<h1>خطتي الدراسية</h1>
+<form method="post" enctype="multipart/form-data">
+  <label>ملف الخطة (PDF أو صورة) <input type="file" name="plan" accept=".pdf,image/*" required></label>
+  <button>رفع</button>
+</form>
+{% if record %}
+<p>المعدل: {{ record.gpa if record.gpa is not none else 'غير معروف' }} · الساعات المنجزة: {{ record.completed_hours }}</p>
+<table>
+  <tr><th>الرمز</th><th>المادة</th><th>الساعات</th><th>العلامة</th></tr>
+  {% for course in record.courses %}
+  <tr><td>{{ course.code }}</td><td>{{ course.name }}</td><td>{{ course.credits }}</td><td>{{ course.grade or '؟' }}</td></tr>
+  {% endfor %}
+</table>
+{# TODO (member 2): a form to answer these questions. #}
+{% for question in record.questions %}<p class="notice">{{ question.text }}</p>{% endfor %}
+{% if record.confirmed %}
+<p>تم تأكيد الخطة.</p>
+{% else %}
+<form method="post" action="{{ url_for('student.confirm_plan') }}"><button>المعلومات صحيحة</button></form>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,6 @@
+flask>=3.0,<4
+pydantic>=2.7,<3
+groq
+pymupdf
+python-dotenv
+pytest

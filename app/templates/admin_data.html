@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}البيانات{% endblock %}
+{% block content %}
+<h1>بيانات الفصل</h1>
+<form method="post" enctype="multipart/form-data">
+  <label>دليل المواد (CSV) <input type="file" name="catalog" accept=".csv" required></label>
+  <button>رفع</button>
+</form>
+<p>المواد المحملة: {{ courses|length }}</p>
+<form method="post" enctype="multipart/form-data">
+  <label>الجدول الدراسي (CSV) <input type="file" name="timetable" accept=".csv" required></label>
+  <button>رفع</button>
+</form>
+<p>الشعب المحملة: {{ sections|length }}</p>
+{% endblock %}

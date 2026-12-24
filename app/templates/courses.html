@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}ماذا أستطيع أن آخذ؟{% endblock %}
+{% block content %}
+<h1>ماذا أستطيع أن آخذ؟</h1>
+<table>
+  <tr><th>المادة</th><th>الحالة</th><th>السبب</th><th>المصدر</th></tr>
+  {% for item in results %}
+  <tr>
+    <td>{{ item.course_code }}</td>
+    <td>{{ 'غير مسموحة' if not item.allowed else 'مشروطة بالنجاح' if item.conditional else 'مسموحة' }}</td>
+    <td>{{ item.reason }}</td>
+    <td>المادة {{ item.source.article }}: «{{ item.source.quote }}»</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
