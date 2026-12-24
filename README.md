@@ -1,4 +1,4 @@
-# Smart Registration Advisor
+# XPlanner
 
 A website that reads a student's study plan, shows the courses they can take this
 semester and why, and suggests up to three schedules from a request written in Arabic

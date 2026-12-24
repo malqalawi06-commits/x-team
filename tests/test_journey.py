@@ -115,7 +115,7 @@ def test_no_event_words_on_any_page(app, confirmed, lang):
     for page in pages_seen:
         assert not re.search("hackathon|competition|judge|challenge|submission|xteam|demo"
                              "|هاكاثون|مسابقة|لجنة التحكيم|تحدي|تجريبي", page.text, re.I)
-        assert "Smart Registration Advisor" in page.text
+        assert "XPlanner" in page.text
 
 
 def test_signup_login_and_language(app, publish):
@@ -188,10 +188,10 @@ def test_printed_totals_that_differ_must_be_accepted(publish, login):
     client = login("s3")
     page = send(client, "/record/upload", "plan", DATA / "report-sample/plan-report.pdf",
                 "reports.aspx")
-    assert "2.83" in page.text and "2.89" in page.text and "110" in page.text
+    assert "2.83" in page.text and "2.89" not in page.text and "110" in page.text
     assert client.post("/record/review", data={"action": "confirm"}).location == "/record/review"
     values = dict(re.findall(r'name="(answer\d+)" value="([^"]+)"', page.text))
-    assert len(values) == 2
+    assert len(values) == 1  # the exempt courses. The GPA is close, so it is not asked
     assert client.post("/record/review", data=values | {"action": "confirm"}
                        ).location == "/courses"
     courses = text(client.get("/courses"))

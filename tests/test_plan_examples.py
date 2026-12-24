@@ -166,8 +166,8 @@ def test_report_sample():
                         course_codes=[k for k in credits if k.startswith("770202")])
     record = calculate_totals(StudentRecord(courses=courses, printed_gpa=2.83,
                                             requirements=[group], confirmed=True))
-    assert (record.gpa, record.completed_hours) == (2.89, 110)
-    assert record.questions and "2.83" in record.questions[0].text
+    assert (record.gpa, record.completed_hours) == (2.83, 110)
+    assert not record.questions
     entries = {e.course_code: e for e in check_eligibility(record, catalog, timetable)}
     project = entries["7704041121"]
     assert not project.allowed and project.offered_as == ["7708880499"]
