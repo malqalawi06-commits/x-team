@@ -193,6 +193,25 @@ def test_printed_gpa_and_hours_are_reviewed_independently(printed_hours):
     )
 
 
+@pytest.mark.parametrize("printed, gpa, asked", [
+    (2.9, 2.9, False), (3.1, 3.1, False), (2.89, 3.0, True), (3.11, 3.0, True)])
+def test_a_close_printed_gpa_is_used_without_asking(printed, gpa, asked):
+    record = calculate_totals(StudentRecord(courses=[taken("x", "B")], printed_gpa=printed))
+    assert (record.gpa, bool(record.questions)) == (gpa, asked)
+
+
+@pytest.mark.parametrize("answer, gpa, probation", [
+    ("1.50", 1.5, True), ("3.00", 3.0, False), (None, 3.0, False)])
+def test_the_student_chooses_when_the_gpas_are_far_apart(answer, gpa, probation):
+    record = calculate_totals(StudentRecord(courses=[taken("x", "B")], printed_gpa=1.5))
+    assert record.questions[0].options == ["1.50", "3.00"]
+    record.questions[0].answer = answer
+    calculate_totals(record)
+    assert (record.gpa, record.on_probation) == (gpa, probation)
+    record.courses[0].grade = "A"  # a corrected grade asks again
+    assert calculate_totals(record).questions[0].answer is None
+
+
 def test_a_group_is_not_filled_beyond_its_hours():
     r, c, t = sample(6)
     r.requirements = [Requirement(name="electives", required_hours=9, printed_hours=6,

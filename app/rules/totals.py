@@ -8,6 +8,8 @@ from ..models import CourseStatus, Question, StudentRecord
 POINTS = {"A+": 400, "A": 375, "A-": 370, "B+": 330, "B": 300, "B-": 270,
           "C+": 230, "C": 200, "C-": 170, "D+": 130, "D": 100, "F": 0}
 
+CLOSE = 0.1  # up to this difference the printed GPA is used and the student is not asked
+
 
 def outcomes(record):
     """Latest final grade per code. Preserve plan order when terms are missing."""
@@ -30,23 +32,29 @@ def calculate_totals(record: StudentRecord) -> StudentRecord:
     record.completed_hours = sum(h for g, h in rows if g != "F")
     hours = sum(h for g, h in rows if g in POINTS)
     points = sum(POINTS[g] * h for g, h in rows if g in POINTS)
-    record.gpa = float((Decimal(points) / (100 * hours)).quantize(
+    calculated = float((Decimal(points) / (100 * hours)).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP)) if hours else None
-    record.on_probation = bool(hours and points < 200 * hours)
+    record.gpa, record.on_probation = calculated, bool(hours and points < 200 * hours)
 
+    totals_question_ids = {"rules-gpa", "rules-hours"}
+    previous = {q.id: q for q in record.questions if q.id in totals_question_ids}
     discrepancies = []
-    if record.printed_gpa is not None and record.gpa != record.printed_gpa:
-        text = (f"المعدل المطبوع في خطتك {record.printed_gpa}، والمحسوب من علاماتك "
-                f"{record.gpa}. ")
-        text_en = (f"Your plan prints a GPA of {record.printed_gpa}. Your grades give "
-                   f"{record.gpa}. ")
-        if any(g in ("A+", "A") for g, _ in rows):
-            text += "نحسب A+ = 4.0 و A = 3.75، وقد تستخدم خطتك سلمًا آخر. "
-            text_en += "We count A+ as 4.0 and A as 3.75. Your plan may use another scale. "
-        discrepancies.append(Question(
-            id="rules-gpa", text=text + "راجع العلامات في الجدول.",
-            text_en=text_en + "Check the grades in the table.", options=[ACCEPT],
-        ))
+    printed = record.printed_gpa
+    if printed is not None and calculated is not None:
+        use_printed = round(abs(printed - calculated), 2) <= CLOSE
+        if not use_printed:
+            options = [f"{printed:.2f}", f"{calculated:.2f}"]
+            question = Question(
+                id="rules-gpa", options=options,
+                text=f"ما معدلك التراكمي؟ المطبوع في خطتك {options[0]}، "
+                     f"والمحسوب من علاماتك {options[1]}.",
+                text_en=f"What is your GPA? Your plan prints {options[0]}. "
+                        f"Your grades give {options[1]}.")
+            discrepancies.append(question)
+            old = previous.get(question.id)
+            use_printed = bool(old and old.text == question.text and old.answer == options[0])
+        if use_printed:
+            record.gpa, record.on_probation = printed, printed < 2
     if record.printed_hours is not None and record.printed_hours != record.completed_hours:
         discrepancies.append(Question(
             id="rules-hours",
@@ -62,8 +70,6 @@ def calculate_totals(record: StudentRecord) -> StudentRecord:
             options=[ACCEPT],
         ))
 
-    totals_question_ids = {"rules-gpa", "rules-hours"}
-    previous = {q.id: q for q in record.questions if q.id in totals_question_ids}
     record.questions = [q for q in record.questions if q.id not in totals_question_ids]
     for question in discrepancies:
         old = previous.get(question.id)
