@@ -1,0 +1,128 @@
+import pytest
+
+from app.models import (Course, Meeting, Requirement, ScheduleRequest, Section,
+                        StudentRecord, TakenCourse, Wishes)
+from app.rules.checker import check_eligibility, check_schedule
+from app.rules.scheduler import build_schedules
+from app.rules.totals import calculate_totals
+
+
+def sample(n=4):
+    catalog = [Course(code=str(i), name=f"Course {i}", credits=3, difficulty=2)
+               for i in range(n)]
+    timetable = [Section(course_code=c.code, section_id="1", name=c.name, credits=3)
+                 for c in catalog]
+    return StudentRecord(courses=[], confirmed=True), catalog, timetable
+
+
+def taken(code, grade, term=None, status="completed"):
+    return TakenCourse(code=code, grade=grade, credits=3, term=term, status=status)
+
+
+def meeting(start):
+    return Meeting(day="sun", start=start, end=start+60)
+
+
+@pytest.mark.parametrize("rule", [f"R{i}" for i in range(1, 10)])
+def test_individual_rules(rule):
+    record, catalog, timetable = sample(7)
+    sections = timetable[:4]
+    if rule == "R1":
+        sections.pop()
+    elif rule == "R2":
+        sections = timetable
+    elif rule == "R3":
+        catalog[0].min_completed_hours = 80
+        record.completed_hours = 79
+    elif rule == "R4":
+        catalog[0].corequisites = ["5"]
+    elif rule == "R5":
+        sections[0] = sections[0].model_copy(update={"section_id": "fake"})
+    elif rule == "R6":
+        sections[0].meetings = [meeting(510)]
+        sections[1].meetings = [meeting(569)]
+    elif rule == "R7":
+        sections[0].seats = 0
+    elif rule == "R8":
+        for c in catalog[:3]:
+            c.difficulty = 4
+    elif rule == "R9":
+        record.courses = [taken("0", "C")]
+    violations = check_schedule(sections, record, catalog, timetable)
+    assert [v.rule for v in violations] == [rule]
+    assert violations[0].source.quote and violations[0].message
+
+
+def test_all_errors_and_approval():
+    r, c, t = sample(7)
+    r.gpa = 3
+    assert not check_schedule(t, r, c, t, advisor_approved=True)
+    r.gpa = 2.99
+    assert check_schedule(t, r, c, t, advisor_approved=True)
+    c[0].prerequisites = ["X"]
+    c[0].corequisites = ["Y"]
+    t[0].seats = 0
+    assert {v.rule for v in check_schedule([t[0], t[0]], r, c, t)} == {"R1","R3","R4","R7"}
+
+
+def test_touching_timeless_and_conditional():
+    r, c, t = sample()
+    t[0].meetings = [meeting(510)]
+    t[1].meetings = [meeting(570)]
+    c[0].prerequisites = ["X"]
+    r.courses = [taken("X", None, status="in_progress"), taken("1", "C-")]
+    assert check_eligibility(r, c, t)[0].conditional
+    assert not check_schedule(t, r, c, t)
+
+
+def test_repeats_exemptions_and_withdrawals():
+    r, _, _ = sample()
+    r.courses = [taken("x", "D", "2025-2"), taken("x", "F", "2025-1"),
+                 taken("x", "W", "2026-1"), taken("y", "I"), taken("z", "P"),
+                 taken("u", None, status="exempt"), taken("v", "F")]
+    calculate_totals(r)
+    assert (r.gpa, r.completed_hours, r.on_probation) == (0.5, 9, True)
+
+
+def wishes(**kwargs):
+    return Wishes(target_hours=None, earliest_start=None, latest_end=None, free_days=[],
+                  wanted_courses=[], avoided_courses=[]).model_copy(update=kwargs)
+
+
+def test_deterministic_conditions_and_preferences():
+    r, c, t = sample(6)
+    t[0].meetings = [meeting(510)]
+    t[1].meetings = [meeting(600)]
+    request = ScheduleRequest(conditions=wishes(earliest_start="09:00", wanted_courses=["Course 1"]),
+                              preferences=wishes(free_days=["sun"], target_hours=12),
+                              not_understood=[])
+    result = build_schedules(request, r, c, t)
+    assert result == build_schedules(request, r, c[::-1], t[::-1])
+    assert len(result.schedules) == 3
+    for s in result.schedules:
+        assert t[0] not in s.sections and t[1] in s.sections
+        assert s.unmet_preferences and not check_schedule(s.sections, r, c, t)
+    request.conditions.avoided_courses = ["1"]
+    assert not build_schedules(request, r, c, t).schedules
+
+
+def test_partial_load_and_absolute_limit():
+    r, c, t = sample(5)
+    c[-1].credits = t[-1].credits = 1
+    request = ScheduleRequest(conditions=wishes(target_hours=15), preferences=wishes(),
+                              not_understood=[])
+    result = build_schedules(request, r, c, t)
+    assert result.schedules[0].total_hours == 13
+    assert "13" in result.message and "15" in result.message
+    r, c, t = sample(8)
+    r.gpa = 4
+    assert [e.rule for e in check_schedule(t, r, c, t, True)] == ["R2"]
+
+
+def test_graduation_exception_needs_evidence():
+    r, c, t = sample(2)
+    r.completed_hours = 126
+    assert check_schedule(t, r, c, t)[0].rule == "R1"
+    r.requirements = [Requirement(name="remaining", required_hours=6,
+                                  printed_hours=0, course_codes=["0", "1"])]
+    assert not check_schedule(t, r, c, t)
