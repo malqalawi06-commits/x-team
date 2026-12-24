@@ -6,6 +6,8 @@
 
 **أول نص ساعة، الثلاثة مع بعض:** اقرؤوا دليل التسجيل وملفات البيانات، وراجعوا `app/models.py`. هاد الملف مشترك، وما بتغير إلا باتفاق الكل.
 
+**قبل ما تبدأ:** اقرأ قسمك بـ [DATA_NOTES.md](DATA_NOTES.md)، فيه المشاكل المخفية بالملفات.
+
 ## 1. الواجهة والداتابيس (branch: `web`)
 
 الملفات: `app/templates/` و`app/static/` و`app/routes/` و`app/db.py` و`app/schema.sql` و`app/files/tables.py`

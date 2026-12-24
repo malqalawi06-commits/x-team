@@ -20,8 +20,8 @@ class Course(Shape):
     credits: int = Field(ge=0)
     prerequisites: list[str] = []
     corequisites: list[str] = []
+    min_completed_hours: int = 0  # "90CH" in the prerequisites column means 90
     difficulty: int = Field(ge=1, le=5)
-    requirement: str | None = None  # plan group, such as electives
 
 
 class Day(str, Enum):
@@ -43,6 +43,8 @@ class Meeting(Shape):
 class Section(Shape):
     course_code: str
     section_id: str
+    name: str  # kept here because many timetable courses are not in the catalog
+    credits: int = Field(ge=0)
     meetings: list[Meeting] = []  # empty = no set time (training, project): keep it
     room: str | None = None
     seats: int | None = None  # 0 = full, None = unknown
@@ -53,6 +55,7 @@ class Section(Shape):
 class CourseStatus(str, Enum):
     COMPLETED = "completed"      # has a final grade, including F
     IN_PROGRESS = "in_progress"  # counts in neither the GPA nor the hours
+    EXEMPT = "exempt"            # معفى or ناجح: passed, but not in the GPA
     UNCLEAR = "unclear"          # needs a question
 
 
@@ -73,6 +76,17 @@ class Question(Shape):
     answer: str | None = None
 
 
+class Requirement(Shape):
+    """A group in the plan, such as elective university requirements.
+
+    It comes from the student's plan: the catalog does not separate electives.
+    """
+    name: str
+    required_hours: int
+    printed_hours: int  # in report-sample this also counts courses in progress
+    course_codes: list[str]
+
+
 class StudentRecord(Shape):
     """Holds no name or university number: those stay in the users table."""
     courses: list[TakenCourse]
@@ -82,7 +96,7 @@ class StudentRecord(Shape):
     gpa: float | None = None  # what we calculate
     completed_hours: int = 0  # what we calculate
     on_probation: bool = False
-    completed_requirements: list[str] = []  # plan groups with no hours left
+    requirements: list[Requirement] = []  # empty if the plan does not list them
     confirmed: bool = False  # nothing may use the record until this is True
 
 
@@ -123,6 +137,7 @@ class Eligibility(Shape):
     course_code: str
     allowed: bool
     conditional: bool = False  # allowed only if an in-progress prerequisite is passed
+    offered_as: list[str] = []  # same name in the timetable under other codes
     reason: str
     source: Source
 
