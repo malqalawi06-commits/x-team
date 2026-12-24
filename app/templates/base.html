@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}المرشد الذكي{% endblock %} · فاصلة</title>
+<title>{% block title %}المرشد الذكي{% endblock %} · علامة تعجب</title>
 <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
 </head><body>
-<header><div class="bar"><a class="brand" href="/">فاصلة <small>xTEAM</small></a>
+<header><div class="bar"><a class="brand" href="/">علامة تعجب <small>xTEAM</small></a>
 {% if g.user %}<nav>
 {% for endpoint,text in ([('admin.data','بيانات الفصل')] if g.user.role=='admin' else
 [('student.plan','خطتي'),('student.courses','المواد المتاحة'),('student.schedule','جدولي'),('student.guide','اسأل الدليل')]) %}
@@ -14,5 +14,5 @@
 <main>
 {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
 {% block content %}{% endblock %}
-<footer>فاصلة • للإرشاد فقط. ثبّت تسجيلك بنفسك في نظام الجامعة.</footer>
+<footer>علامة تعجب • للإرشاد فقط. ثبّت تسجيلك بنفسك في نظام الجامعة.</footer>
 </main></body></html>

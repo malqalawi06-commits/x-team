@@ -24,6 +24,7 @@ _COLUMNS = {
     "grade": ("التقدير", "العلامه"),
     "term": ("الفصل",),
 }
+_ARABIC_GRADES = str.maketrans("ابجده", "ABCDF")
 _LOOKALIKES = str.maketrans("OoQIlSB", "0001158")
 
 
@@ -34,6 +35,10 @@ def read_plan(data: bytes, filename: str, catalog: list[Course]) -> StudentRecor
     if not data.startswith(b"%PDF"):
         if data.startswith((b"\x89PNG", b"\xff\xd8")):
             raise NotImplementedError("read_plan: images")
+        if data.lstrip(b"\xef\xbb\xbf \r\n\t").startswith(b"<"):
+            # The university site saves reports as .aspx, even its error pages.
+            raise BadFile("هذا الملف صفحة ويب ولا توجد خطة بداخله. افتح الخطة في موقع "
+                          "الجامعة ونزّلها من جديد، أو احفظها PDF")
         raise BadFile("ارفع الخطة كملف PDF أو صورة")
     try:
         with pymupdf.open(stream=data, filetype="pdf") as document:
@@ -60,6 +65,14 @@ def read_plan(data: bytes, filename: str, catalog: list[Course]) -> StudentRecor
     record = build_record(rows, catalog)
     record.printed_gpa, record.printed_hours = _printed_totals([w for w, _ in pages])
     return record
+
+
+def clean_grade(text: str) -> str:
+    """ب+ or +ب to B+. Anything that is not a letter grade stays as it is."""
+    text = re.sub(r"\s", "", normalise(text)).upper()
+    if found := re.fullmatch(r"([+-]?)([A-DFابجده])([+-]?)", text):
+        return found[2].translate(_ARABIC_GRADES) + (found[1] or found[3])
+    return text
 
 
 # --- Reading the page ---
@@ -115,7 +128,7 @@ def build_record(rows: list[dict[str, str]], catalog: list[Course]) -> StudentRe
 
     for row in rows:
         code = re.sub(r"\s", "", normalise(row["code"]))
-        grade = re.sub(r"\s", "", normalise(row["grade"])).upper()
+        grade = clean_grade(row["grade"])
         term = re.sub(r"\s", "", normalise(row["term"])).upper()
         printed = normalise(row["credits"]).strip()
         if not (code or grade or printed):

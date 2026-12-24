@@ -5,6 +5,9 @@ import re
 from ..models import Course, Day, Meeting, Section
 
 
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "0123456789" * 2)
+
+
 class BadFile(ValueError):
     """Safe, actionable feedback for uploads."""
 
@@ -24,7 +27,10 @@ def rows(data, required, title):
         for row in reader:
             if None in row or None in row.values():
                 raise BadFile(f"عدد الحقول غير صحيح في السطر {reader.line_num}")
-            yield reader.line_num, {k: v.strip() for k, v in row.items()}
+            yield reader.line_num, {
+                k: v.strip() if k == "name" else v.strip().translate(_DIGITS)
+                for k, v in row.items()
+            }
     except (UnicodeError, csv.Error) as exc:
         raise BadFile("تعذر قراءة الملف. استخدم CSV بترميز UTF-8") from exc
 

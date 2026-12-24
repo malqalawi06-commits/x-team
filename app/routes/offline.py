@@ -6,7 +6,7 @@ from collections import defaultdict
 
 from ..ai.guide import get_article, load_guide
 from ..ai.privacy import normalise
-from ..files.plan import GRADES
+from ..files.plan import GRADES, clean_grade
 from ..files.tables import BadFile
 from ..models import (
     CourseStatus,
@@ -173,20 +173,28 @@ def read_report(data, catalog, error):
 
 
 def report(words, courses, record):
-    """Two-column report. RTL numeric tokens in this PDF are stored backwards."""
+    """Two-column report. Its numbers are usually stored backwards, so ٧٧٠ is 077.
+
+    The catalog tells which way this file stores them.
+    """
+    codes = [w for _, _, w in words if w.isdigit() and len(w) >= 7]
+    forward = sum(str(int(w)) in courses for w in codes)
+    backward = sum(str(int(w[::-1])) in courses for w in codes)
+    step = 1 if forward > backward else -1
+
     rows = defaultdict(list)
     for x, y, w in words:
         rows[y].append((x, w))
     for y, row in sorted(rows.items()):
         if any("التراكمي" in w for _, w in row):
             record.printed_gpa = float(
-                next(w for _, w in row if "٫" in w)[::-1].replace("٫", ".")
+                next(w for _, w in row if "٫" in w)[::step].replace("٫", ".")
             )
             record.printed_hours = int(
-                next(w for x, w in row if 420 < x < 445 and w.isdigit())[::-1]
+                next(w for x, w in row if 420 < x < 445 and w.isdigit())[::step]
             )
         if any("المتطلب:" in w for _, w in row):
-            hours = [int(w[::-1]) for _, w in row if w.isdigit()]
+            hours = [int(w[::step]) for _, w in row if w.isdigit()]
             group = Requirement(
                 name=" ".join(w for x, w in row if 445 < x < 579),
                 required_hours=hours[0],
@@ -199,7 +207,7 @@ def report(words, courses, record):
         for x, w in row:
             if not w.isdigit() or len(w) < 7 or not (x > 555 or 275 < x < 320):
                 continue
-            code = str(int(w[::-1]))
+            code = str(int(w[::step]))
             group.course_codes.append(code)
             left = 370 if x > 555 else 95
             field = "".join(t for a, t in row if left < a < left + 42)
@@ -215,7 +223,7 @@ def report(words, courses, record):
             elif "معفى" in field or "ناجح" in field:
                 status = CourseStatus.EXEMPT
             else:
-                grade = field[::-1].translate(str.maketrans("أبجده", "ABCDF"))
+                grade = clean_grade(field)
                 status = (
                     CourseStatus.COMPLETED if grade in GRADES else CourseStatus.UNCLEAR
                 )

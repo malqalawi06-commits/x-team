@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from .. import db
 from ..ai.guide import get_article, search_guide
-from ..ai.privacy import redact
+from ..ai.privacy import normalise, redact
 from ..ai.understand import understand_request
 from ..files.plan import GRADES as PLAN_GRADES
 from ..files.plan import apply_answers, read_plan
@@ -71,13 +71,22 @@ def reconcile(record, catalog):
         record.on_probation = False
     codes = {c.code: c for c in catalog}
     issues = []
+    checked = [c for c in record.courses if c.status != CourseStatus.EXEMPT]
+    unknown = sum(c.code not in codes for c in checked)
+    wrong_catalog = bool(catalog) and unknown >= 5 and unknown * 2 > len(checked)
+    if wrong_catalog:
+        issues.append(
+            f"{unknown} من {len(checked)} رموز في الخطة غير موجودة في فهرس المواد المرفوع. "
+            "غالبًا الفهرس لخطة أخرى. اطلب من المسؤول رفع الفهرس الخاص بهذه الخطة."
+        )
     for i, c in enumerate(record.courses, 1):
         if c.status == CourseStatus.UNCLEAR or (
             c.status == CourseStatus.COMPLETED and c.grade not in GRADES
         ):
             issues.append(f"حدّد التقدير في الصف {i}")
         if catalog and c.code not in codes and c.status != CourseStatus.EXEMPT:
-            issues.append(f"رمز غير مطابق للفهرس في الصف {i}")
+            if not wrong_catalog:
+                issues.append(f"رمز غير مطابق للفهرس في الصف {i}")
         elif c.code in codes and c.credits != codes[c.code].credits:
             issues.append(f"تحقق من ساعات الصف {i} وحدّثه من الفهرس")
     flags = {}
@@ -131,7 +140,7 @@ def apply_edits(record, catalog):
                     retained.append(question)
             revised.append(c)
             continue
-        code = request.form.get(f"code{i}", "").strip()
+        code = normalise(request.form.get(f"code{i}", "")).strip()
         grade = request.form.get(f"grade{i}", "")
         if not code and not grade:
             if c:
