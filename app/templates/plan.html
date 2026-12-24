@@ -8,7 +8,7 @@
 <label>ملف الخطة <input type="file" name="plan" accept=".pdf,.jpg,.jpeg,.png" required></label>
 <button>{{ 'استبدال الخطة' if record else 'قراءة الخطة' }}</button></form>
 {% if record %}
-{% if g.totals_pending %}<p class="notice">حساب المعدل والساعات غير متاح حاليًا. يمكنك مراجعة المسودة وحفظ الإجابات.</p>{% endif %}
+{% if g.totals_pending %}<p class="notice">حساب المعدل والساعات غير متاح حاليًا. يمكنك مراجعة المواد وحفظ الإجابات.</p>{% endif %}
 {% if record.printed_gpa is not none %}<p>المعدل المطبوع {{ record.printed_gpa }}{% if record.printed_hours is not none %} • الساعات المطبوعة {{ record.printed_hours }}{% endif %}</p>{% endif %}
 <div class="grid">{% if not g.totals_pending %}<article>المعدل التراكمي <strong>{{ '%.2f'|format(record.gpa) if record.gpa is not none else '—' }}</strong></article>
 <article>الساعات المنجزة <strong>{{ record.completed_hours }}</strong></article>{% endif %}

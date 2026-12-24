@@ -31,8 +31,26 @@ REVIEW = "راجعت الفرق وأقبل الحساب المعروض"
 RETRY = "تعذّر الاتصال بالخدمة. جرب كمان شوي."
 
 
-def confirmed_record():
+def load_review(catalog):
+    """Recheck saved totals when the backend becomes available or its rules change."""
     record = db.load_my_record()
+    if not record:
+        return None, []
+    confirmed = record.confirmed
+    previous = (record.gpa, record.completed_hours, record.on_probation)
+    record, issues = reconcile(record, catalog)
+    current = (record.gpa, record.completed_hours, record.on_probation)
+    record.confirmed = (
+        confirmed
+        and previous == current
+        and not issues
+        and all(q.answer for q in record.questions)
+    )
+    return record, issues
+
+
+def confirmed_record():
+    record, _ = load_review(db.load_catalog())
     return record if record and record.confirmed else None
 
 
@@ -175,10 +193,7 @@ def plan():
         except (GroqError, RuntimeError, ValidationError):
             flash(RETRY)
         return redirect(url_for("student.plan"))
-    record = db.load_my_record()
-    issues = []
-    if record and not record.confirmed:
-        record, issues = reconcile(record, catalog)
+    record, issues = load_review(catalog)
     return render_template(
         "plan.html",
         record=record,
@@ -204,9 +219,12 @@ def plan():
 @bp.post("/plan/edit")
 @role_required("student")
 def edit_plan():
+    catalog = db.load_catalog()
     record = db.load_my_record() or StudentRecord(courses=[])
     try:
-        record, _ = apply_edits(record, db.load_catalog())
+        if record.confirmed:
+            record, _ = reconcile(record, catalog)
+        record, _ = apply_edits(record, catalog)
         db.save_my_record(record)
         flash("تم حفظ تعديلات الخطة")
     except BadFile as exc:
@@ -246,7 +264,12 @@ def courses():
         return ask_for_plan()
     catalog = db.load_catalog()
     table = db.load_timetable()
-    options = check_eligibility(record, catalog, table)
+    try:
+        options = check_eligibility(record, catalog, table)
+    except NotImplementedError:
+        return render_template(
+            "not_built.html", part="التحقق من أهلية المواد غير متاح حاليًا"
+        ), 501
     focus = request.args.get("focus")
     if focus not in {item.course_code for item in options if item.allowed}:
         focus = None
