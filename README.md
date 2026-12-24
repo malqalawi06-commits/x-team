@@ -28,3 +28,9 @@ Functions that raise `NotImplementedError` are the to-do list. Their pages say
 "not built yet" until then.
 
 Only `app/ai/client.py` may call Groq: it removes the student's name and number.
+
+## Registration rules
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the rule IDs, assumptions and data flow.
+Run the backend checks with `python -m pytest tests/test_rules.py tests/test_plan_examples.py`.
+They use the supplied CSV files and anonymized plan transcriptions, with no API key or network access.

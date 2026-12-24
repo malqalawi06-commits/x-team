@@ -49,8 +49,7 @@ def test_nothing_is_used_before_confirmation(app, login):
     save_for(app, "1", record("CS101"))
     assert student.get("/courses").location == "/plan"
     student.post("/plan/confirm")
-    # Reaches the unbuilt rules. Change this to 200 when they exist.
-    assert student.get("/courses").status_code == 501
+    assert student.get("/courses").status_code == 200
 
 
 def test_redact_hides_name_and_number():
