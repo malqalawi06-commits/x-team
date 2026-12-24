@@ -90,6 +90,15 @@ thead th{background:var(--tint);border-top:0;white-space:nowrap}
 .time{display:block}.time bdi{white-space:nowrap}
 .compare th,.compare td{padding:5px 14px}
 details{margin:0 0 12px}summary{cursor:pointer;color:var(--accent);font-weight:600}
+.upload-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.upload-help{margin:0;min-width:0;max-width:100%;font-size:14px}
+.upload-help[open]{flex-basis:100%}
+.upload-help summary{padding-block:8px}
+.upload-help summary span{text-decoration:underline;text-underline-offset:3px}
+.upload-help-note{background:var(--tint);border-inline-start:3px solid var(--accent);border-radius:8px;padding:12px 14px;overflow-wrap:anywhere}
+.upload-help-note p,.upload-help-note ul{margin-bottom:6px}
+.upload-help-note ol{margin-bottom:0}
+.upload-help-note ol>li+li{margin-top:5px}
 .block>summary{font-size:18px;margin-bottom:12px}
 .source summary{font-size:14px}
 blockquote{margin:8px 0;padding-inline-start:14px;border-inline-start:3px solid var(--accent);white-space:pre-line}

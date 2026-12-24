@@ -8,7 +8,29 @@
 {% if record %}<p class="notice">{{ tr('لديك سجل محفوظ. رفع ملف جديد يستبدله ويلغي الجدول الذي اخترته.','You already have a saved record. A new file replaces it and clears the schedule you chose.') }} <a class="link" href="{{ url_for('record.review') }}">{{ tr('راجع السجل الحالي','Review the current record') }}</a></p>{% endif %}
 <form class="card" method="post" enctype="multipart/form-data" data-busy="{{ tr('نقرأ خطتك، قد يستغرق ذلك بضع ثوانٍ…','Reading your plan. This can take a few seconds…') }}">
 <label class="drop">{{ tr('ملف الخطة أو كشف العلامات','Study plan or transcript file') }}<span class="file"><input type="file" name="plan" accept=".pdf,.aspx,.jpg,.jpeg,.png" required><span class="btn second">{{ tr('اختر ملفًا','Choose a file') }}</span> <bdi data-file>{{ tr('لم تختر ملفًا بعد','No file chosen yet') }}</bdi></span><small>{{ tr('PDF أو PNG أو JPG، حتى 10 ميغابايت','PDF, PNG or JPG, up to 10 MB') }}</small></label>
-<button>{{ tr('قراءة الخطة','Read my plan') }}</button></form>
+<div class="upload-controls">
+  <button type="submit">{{ tr('قراءة الخطة','Read my plan') }}</button>
+  <details class="upload-help">
+    <summary><span>{{ tr('من وين أجيب ملف خطتي؟','Where do I get my study plan file?') }}</span></summary>
+    <div class="upload-help-note">
+      <p><strong>{{ tr('بوابة الطالب ← العلامات ← خطة الطالب – المواد التي درسها','Student Portal → Grades → Student Plan – Courses Taken') }}</strong></p>
+      <ol>
+        <li>{{ tr('افتح بوابة الطالب التابعة للجامعة وسجّل الدخول.','Open your university’s Student Portal and sign in.') }}</li>
+        <li>{{ tr('من القائمة، اختَر «العلامات».','Select Grades from the menu.') }}</li>
+        <li>{{ tr('افتح «خطة الطالب – المواد التي درسها». تأكد إن التقرير بيعرض المواد اللي درستها مع رمز كل مادة وعلامتها وساعاتها.','Open Student Plan – Courses Taken. Check that the report shows each course code, grade and credit hours.') }}</li>
+        <li>{{ tr('احفظ التقرير بصيغة PDF. إذا ظهر زر «تنزيل PDF»، استخدمه. وإذا ما ظهر، اتبع طريقة جهازك.','Save the report as a PDF. Use Download PDF if it is available. Otherwise, follow the steps for your device.') }}
+          <ul>
+            <li><strong>{{ tr('ويندوز / الكمبيوتر','Windows / PC') }}</strong> · {{ tr('اضغط','Press') }} <kbd><bdi lang="en" dir="ltr">Ctrl + P</bdi></kbd>{{ tr('، اختَر «حفظ كملف PDF» أو',' and choose Save as PDF or') }} <bdi lang="en" dir="ltr">Microsoft Print to PDF</bdi>{{ tr('، ثم احفظ الملف.','. Save the file.') }}</li>
+            <li><strong>{{ tr('آيفون','iPhone') }} / <bdi lang="en" dir="ltr">Safari</bdi></strong> · {% if lang == 'ar' %}مشاركة ← توصيف (<bdi lang="en" dir="ltr">Markup</bdi>) ← تم ← حفظ إلى الملفات{% else %}Share → Markup → Done → Save to Files{% endif %}</li>
+            <li><strong>{{ tr('أندرويد','Android') }} / <bdi lang="en" dir="ltr">Chrome</bdi></strong> · {{ tr('⋮ ← مشاركة ← طباعة ← حفظ كملف PDF','⋮ → Share → Print → Save as PDF') }}</li>
+          </ul>
+        </li>
+        <li>{{ tr('افتح الملف وتأكد إن كل الصفحات والأعمدة واضحة. ارجع للمرشد إلى «خطتي»، اضغط «اختر ملفًا»، ثم «قراءة الخطة» لرفعه. راجع المواد والعلامات والساعات قبل تأكيد الخطة.','Open the PDF and check that all pages and columns are visible. Return to My plan, select Choose a file, then Read my plan to upload it. Review the courses, grades and hours before confirming.') }}</li>
+      </ol>
+    </div>
+  </details>
+</div>
+</form>
 <p class="muted">{{ tr('يُقرأ الملف على خادم هذا الموقع نفسه، ولا يُرسل إلى أي خدمة ذكاء اصطناعي.','The file is read on this server and never sent to an AI service.') }}</p>
 {% if not record %}<form method="post" action="{{ url_for('record.manual') }}"><p>{{ tr('لا يوجد لديك ملف؟','No file?') }} <button class="link">{{ tr('أدخل موادك يدويًا','Enter your courses by hand') }}</button></p></form>{% endif %}
 {% endif %}{% endblock %}
