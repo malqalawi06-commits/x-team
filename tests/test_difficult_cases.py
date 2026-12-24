@@ -67,7 +67,7 @@ def test_a_strong_student_asks_for_21_hours(publish, login):  # noqa: F811
     publish()
     client = login("d3")
     page = send(client, "/record/upload", "plan", DATA / "plans/s1002-plan.pdf")
-    assert "3.40" in page.text and "3.45" in page.text and ">79<" in page.text
+    assert "3.45" in page.text and "3.40" not in page.text and ">79<" in page.text
     assert confirm(client).location == "/courses"
     page = text(generate(client, "I want 21 hours", "en"))
     assert "You asked for 21 hours. The best possible is" in page
@@ -165,6 +165,6 @@ def test_switching_the_whole_dataset(confirmed, login):  # noqa: F811
         send(admin, "/admin/data", kind, path)
     client = login("d5")
     page = send(client, "/record/upload", "plan", DATA / "report-sample/plan-report.pdf")
-    assert "2.89" in page.text
+    assert "2.83" in page.text
     old = send(client, "/record/upload", "plan", DATA / "plans/s1001-plan.pdf")
     assert old.status_code == 200 and "notice" in old.text

@@ -18,17 +18,26 @@ def _secret_key(folder: Path) -> str:
 
 
 def create_app(config: dict | None = None) -> Flask:
-    load_dotenv(override=True)  # .env wins over an old key saved in Windows
     app = Flask(__name__, instance_relative_config=True)
     folder = Path(app.instance_path)
+    load_dotenv(Path(app.root_path).parent / ".env", override=False)
     app.config.update(
+        APP_ENV=os.getenv("APP_ENV") or "production",
+        AUTH_MODE=os.getenv("AUTH_MODE") or "auth0",
+        AUTH0_CONNECTION=os.getenv("AUTH0_CONNECTION") or "Username-Password-Authentication",
+        AUTH0_DOMAIN=os.getenv("AUTH0_DOMAIN", ""),
+        AUTH0_CLIENT_ID=os.getenv("AUTH0_CLIENT_ID", ""),
+        AUTH0_CLIENT_SECRET=os.getenv("AUTH0_CLIENT_SECRET", ""),
+        APP_BASE_URL=os.getenv("APP_BASE_URL", "").rstrip("/"),
+        SESSION_COOKIE_HTTPONLY=True,
         DATABASE=str(folder / "app.db"),
         MAX_CONTENT_LENGTH=10 * 1024 * 1024,
         SESSION_COOKIE_SAMESITE="Lax",
         GROQ_API_KEY=os.getenv("GROQ_API_KEY", ""),
-        GROQ_TEXT_MODEL=os.getenv("GROQ_TEXT_MODEL", "openai/gpt-oss-120b"),
+        GROQ_TEXT_MODEL=os.getenv("GROQ_TEXT_MODEL") or "openai/gpt-oss-120b",
     )
     app.config.update(config or {})
+    auth.configure(app)
     if not app.config.get("SECRET_KEY"):
         folder.mkdir(exist_ok=True)
         app.config["SECRET_KEY"] = _secret_key(folder)

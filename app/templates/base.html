@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="{{ lang }}" dir="{{ 'ltr' if lang=='en' else 'rtl' }}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{{ tr('الرئيسية','Home') }}{% endblock %} · Smart Registration Advisor</title>
+<title>{% block title %}{{ tr('الرئيسية','Home') }}{% endblock %} · XPlanner</title>
 <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
 <script defer src="{{ url_for('static',filename='app.js') }}"></script>
 </head><body>
 <a class="skip" href="#main">{{ tr('انتقل إلى المحتوى','Skip to content') }}</a>
 <header class="top"><div class="bar">
-<a class="brand" href="/" dir="ltr">Smart Registration Advisor</a>
+<a class="brand" href="/" dir="ltr">XPlanner</a>
 <nav aria-label="{{ tr('القائمة الرئيسية','Main menu') }}">
 {% if g.user and g.user.role=='admin' %}
 <a href="{{ url_for('admin.data') }}" {% if request.endpoint=='admin.data' %}aria-current="page"{% endif %}>{{ tr('بيانات الفصل','Semester data') }}</a>

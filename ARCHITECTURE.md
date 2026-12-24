@@ -57,7 +57,7 @@ the same request always gives the same answer.
 
 ## Decisions and limits
 
-- The team counts A+ as 4.0 and A as 3.75. The other grades follow article 15 of the guide, which has A = 4.0 and no A+. So s1001 gives 2.85 (printed 2.87), s1002 3.40 (3.45) and the sample report 2.89 (2.83). The student sees both numbers and must accept the difference.
+- The team counts A+ as 4.0 and A as 3.75. The other grades follow article 15 of the guide, which has A = 4.0 and no A+. So s1001 gives 2.85 (printed 2.87), s1002 3.40 (3.45) and the sample report 2.89 (2.83). When the two differ by 0.1 or less, the printed GPA is used and the student is not asked. Beyond that, the student chooses which one is right.
 - The last grade of a repeated course counts.
 - A course in progress makes the courses that depend on it conditional.
 - The website applies the standard credit limits in schedule generation and final review. The

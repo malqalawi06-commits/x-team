@@ -14,7 +14,7 @@
 {% elif record.courses %}<p class="notice good">{{ tr('قرأنا كل الصفوف. قارنها بخطتك ثم أكّدها.','Every row was read. Compare them with your plan, then confirm.') }}</p>{% endif %}
 {% for problem in general %}<p class="notice bad">{{ problem }}</p>{% endfor %}
 <div class="stats">
-<div><span>{{ tr('المعدل التراكمي','GPA') }}</span><b>{{ '%.2f'|format(record.gpa) if record.gpa is not none else '—' }}</b><small>{% if record.printed_gpa is not none %}{{ tr('المطبوع في خطتك','Printed in your plan') }} {{ '%.2f'|format(record.printed_gpa) }}{% endif %}</small></div>
+<div><span>{{ tr('المعدل التراكمي','GPA') }}</span><b>{{ '%.2f'|format(record.gpa) if record.gpa is not none else '—' }}</b></div>
 <div><span>{{ tr('الساعات المنجزة','Completed hours') }}</span><b>{{ record.completed_hours }}</b><small>{% if record.printed_hours is not none %}{{ tr('المطبوعة في خطتك','Printed in your plan') }} {{ record.printed_hours }}{% endif %}</small></div>
 <div><span>{{ tr('الوضع الأكاديمي','Academic standing') }}</span><b>{{ tr('إنذار أكاديمي','On probation') if record.on_probation else tr('منتظم','Good standing') }}</b><small>{% if record.on_probation %}{{ tr('الحد الأعلى 12 ساعة','12 hours at most') }}{% endif %}</small></div>
 </div>

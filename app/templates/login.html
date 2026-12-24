@@ -1,9 +1,24 @@
 {% extends "base.html" %}
 {% block title %}{{ tr('تسجيل الدخول','Log in') }}{% endblock %}
 {% block content %}
+{% if config.AUTH_MODE == 'auth0' %}
+<section class="card narrow">
+<h1>{{ tr('تسجيل الدخول','Log in') }}</h1>
+{% if ready %}
+<a class="btn" href="{{ url_for('auth.authorize') }}">{{ tr('تسجيل الدخول','Log in') }}</a>
+<p><a class="link" href="{{ url_for('auth.forgot_password') }}">{{ tr('نسيت كلمة المرور؟','Forgot your password?') }}</a></p>
+<h2>{{ tr('حساب جديد','New account') }}</h2>
+<p>{{ tr('بعد إنشاء الحساب، افتح رابط التأكيد في بريدك الإلكتروني ثم عُد لتسجيل الدخول.', 'After signing up, open the verification link in your email, then return to log in.') }}</p>
+<a class="link" href="{{ url_for('auth.signup') }}">{{ tr('إنشاء حساب','Create account') }}</a>
+{% else %}
+<p role="status">{{ tr('لم يكتمل إعداد خدمة الدخول. تواصل مع الإدارة.', 'Sign-in is not configured. Contact the administrator.') }}</p>
+{% endif %}
+</section>
+{% else %}
 <form method="post" class="card narrow"><h1>{{ tr('تسجيل الدخول','Log in') }}</h1>
 <label>{{ tr('الرقم الجامعي','University number') }}<input name="number" dir="ltr" autocomplete="username" required value="{{ number }}"></label>
 <label>{{ tr('كلمة المرور','Password') }}<input name="password" dir="ltr" type="password" autocomplete="current-password" required></label>
 <button>{{ tr('دخول','Log in') }}</button>
 <p>{{ tr('ليس لديك حساب؟','No account yet?') }} <a class="link" href="{{ url_for('auth.signup') }}">{{ tr('أنشئ حسابًا','Create one') }}</a></p></form>
+{% endif %}
 {% endblock %}
