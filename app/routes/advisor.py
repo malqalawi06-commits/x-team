@@ -8,6 +8,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, url_f
 from .. import db
 from ..ai.privacy import HIDDEN, redact
 from ..i18n import tr
+from ..rules.checker import check_schedule
 from .auth import role_required
 from .journey import confirmed_record
 from .planning import chosen_sections, week
@@ -28,6 +29,9 @@ def _clean(field: str, limit: int) -> str:
 def ask():
     record = confirmed_record()
     sections = chosen_sections() if record else []
+    if sections and check_schedule(sections, record, db.load_catalog(), db.load_timetable(),
+                                   allow_graduation_exception=False):
+        sections = []
     if request.method == "POST":
         major, note = _clean("major", 60), _clean("note", 1000)
         if not sections:

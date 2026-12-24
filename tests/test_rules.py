@@ -133,28 +133,31 @@ def test_graduation_exception_needs_evidence():
     request = ScheduleRequest(conditions=wishes(target_hours=6), preferences=wishes(),
                               not_understood=[])
     result = build_schedules(request, r, c, t)
-    assert [s.total_hours for s in result.schedules] == [6]
-    r.completed_hours = 100  # not graduating any more
-    result = build_schedules(request, r, c, t)
     assert not result.schedules and "12" in result.message
+    load = next(line for line in rule_report(t, r, c, t) if line.rule == "R4")
+    assert load.status == "failed"
 
 
-@pytest.mark.parametrize("target, gpa, hours, approval", [
-    (21, 3.0, 21, True), (19, 3.5, 18, False), (21, 2.99, 18, False), (24, 4.0, 18, False),
-    (18, 4.0, 18, False), (24, 1.9, 12, False),
+@pytest.mark.parametrize("target, gpa, hours", [
+    (21, 3.0, 18), (19, 3.5, 18), (21, 2.99, 18), (24, 4.0, 18),
+    (18, 4.0, 18), (24, 1.9, 12),
 ])
-def test_overload_is_flagged_and_never_treated_as_approved(target, gpa, hours, approval):
+def test_website_caps_schedules_without_overload_exceptions(target, gpa, hours):
     record, catalog, timetable = sample(8)
     record.gpa = gpa
     request = ScheduleRequest(conditions=wishes(target_hours=target), preferences=wishes(),
                               not_understood=[])
     result = build_schedules(request, record, catalog, timetable)
     best = result.schedules[0]
-    assert (best.total_hours, best.needs_advisor_approval) == (hours, approval)
+    assert best.total_hours == hours
     assert bool(result.message) == (hours != target)
-    assert bool(check_schedule(best.sections, record, catalog, timetable)) == approval
-    load = next(c for c in rule_report(best.sections, record, catalog, timetable) if c.rule == "R4")
-    assert load.status == ("pending" if approval else "ok")
+    for schedule in result.schedules:
+        assert schedule.total_hours <= hours
+        assert not schedule.needs_advisor_approval
+        assert not check_schedule(schedule.sections, record, catalog, timetable)
+        load = next(c for c in rule_report(schedule.sections, record, catalog, timetable)
+                    if c.rule == "R4")
+        assert load.status == "ok"
 
 
 @pytest.mark.parametrize("printed_hours", [0, 6])

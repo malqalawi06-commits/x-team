@@ -120,7 +120,8 @@ def _namer(catalog, timetable):
 
 def check_schedule(
     sections: list[Section], record: StudentRecord, catalog: list[Course],
-    timetable: list[Section], advisor_approved: bool = False,
+    timetable: list[Section], advisor_approved: bool = False, *,
+    allow_graduation_exception: bool = True,
 ) -> list[Violation]:
     """Every rule the sections break. An empty list means a valid schedule."""
     courses = {c.code: c for c in catalog}
@@ -135,16 +136,16 @@ def check_schedule(
         errors.append(Violation(rule=rule, message=message, course_codes=list(affected),
                                 source=source or cite(*SOURCES[rule])))
 
-    graduating = (graduating_hours(record) == hours > 0 and _covers_groups(sections, record))
+    graduating = (allow_graduation_exception and graduating_hours(record) == hours > 0
+                  and _covers_groups(sections, record))
     if hours < MIN_HOURS and not graduating:
         reject("R4", tr(f"المجموع {ar_hours(hours)}، والحد الأدنى {MIN_HOURS}",
                         f"The total is {hours} hours. The minimum is {MIN_HOURS}"),
                source=cite(3, "لا يجوز أن يقل"))
     if warning:
         limit, source = PROBATION_HOURS, cite(5, "كحد أقصى")
-    elif can_overload(record):
-        limit, source = (OVERLOAD_HOURS, cite(4, "21 ساعة")) if advisor_approved else (
-            MAX_HOURS, cite(4, "إلا بموافقة"))
+    elif advisor_approved and can_overload(record):
+        limit, source = OVERLOAD_HOURS, cite(4, "21 ساعة")
     else:
         limit, source = MAX_HOURS, cite(4, "الحد الأعلى للعبء الدراسي للطالب غير")
     if hours > limit:
@@ -316,7 +317,8 @@ def rule_report(
 ) -> list[RuleCheck]:
     """The nine rules one by one, for the final review."""
     broken: dict[str, list[Violation]] = {}
-    for error in check_schedule(sections, record, catalog, timetable, advisor_approved=True):
+    for error in check_schedule(sections, record, catalog, timetable,
+                                allow_graduation_exception=False):
         broken.setdefault(error.rule, []).append(error)
     name = _namer(catalog, timetable)
     eligible = {e.course_code: e for e in check_eligibility(record, catalog, timetable)}
@@ -327,10 +329,6 @@ def rule_report(
     unknown = [name(s.course_code) for s in sections if s.seats is None]
     if probation(record):
         load = cite(5, "كحد أقصى")
-    elif hours > MAX_HOURS:
-        load = cite(4, "إلا بموافقة")
-    elif hours < MIN_HOURS:
-        load = cite(3, "المتوقع تخرجه")
     else:
         load = cite(4, "الحد الأعلى للعبء الدراسي للطالب غير")
     lines = [
@@ -343,10 +341,7 @@ def rule_report(
             "Each corequisite is passed or in this schedule")),
         ("R3", tr("تعارض المواعيد", "Time conflicts"), "",
          tr("لا يوجد أي تداخل", "No lectures overlap")),
-        ("R4", tr("الساعات المعتمدة", "Credit hours"),
-         tr(f"{ar_hours(hours)} تحتاج موافقة المرشد الأكاديمي قبل التسجيل",
-            f"{hours} hours need your academic advisor's approval before you register")
-         if hours > MAX_HOURS else "",
+        ("R4", tr("الساعات المعتمدة", "Credit hours"), "",
          tr(f"{ar_hours(hours)} ضمن الحد المسموح", f"{hours} hours is within your limit")),
         ("R5", tr("المقاعد", "Seats"),
          tr("عدد المقاعد غير منشور لبعض الشعب، فتأكد منه عند التسجيل",

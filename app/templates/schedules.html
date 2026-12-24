@@ -27,7 +27,7 @@
 {% if pick %}<h3>{{ tr('لماذا نوصي به','Why we recommend it') }}</h3><ul class="ticks">{% for r in advice %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
 {% if outside and p.unmet_preferences %}<h3>{{ tr('يختلف عن طلبك','Where it differs from your request') }}</h3><ul class="ticks">{% for x in p.unmet_preferences %}<li class="no">{{ x }}</li>{% endfor %}</ul>
 {% elif not outside %}<h3>{{ tr('طلبك','Your request') }}</h3><ul class="ticks">{% for x in p.met_conditions+p.met_preferences %}<li>{{ x }}</li>{% endfor %}{% for x in p.unmet_preferences %}<li class="no">{{ x }}</li>{% endfor %}{% if not (p.met_conditions or p.met_preferences or p.unmet_preferences) %}<li class="none">{{ tr('لم تضع شروطًا أو تفضيلات','You set no conditions or preferences') }}</li>{% endif %}</ul>{% endif %}
-{% if p.needs_advisor_approval or p.conditional_on %}<h3>{{ tr('انتبه','Take note') }}</h3><ul>{% if p.needs_advisor_approval %}<li>{{ tr('يحتاج موافقة المرشد الأكاديمي، ولم تُمنح بعد.','It needs your academic advisor\'s approval, which has not been given.') }}</li>{% endif %}{% for c in p.conditional_on %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+{% if p.conditional_on %}<h3>{{ tr('انتبه','Take note') }}</h3><ul>{% for c in p.conditional_on %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
 <h3>{{ tr('سبب اختيار المواد','Why these courses') }}</h3><ul>{% for r in p.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
 <details><summary>{{ tr('النصوص المعتمدة من دليل التسجيل','The registration guide articles used') }}</summary>{% for s in p.sources %}<p><b>{{ tr('المادة','Article') }} {{ s.article }}</b></p><blockquote lang="ar" dir="rtl">{{ s.quote }}</blockquote>{% endfor %}</details>
 </div></article>{% endfor %}</div>{% endif %}{% endblock %}

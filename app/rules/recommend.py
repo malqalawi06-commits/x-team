@@ -6,8 +6,7 @@ reasons that are true of the schedule can be shown.
 """
 from ..i18n import tr
 from ..models import Course, Recommended, Schedule, ScheduleRequest, Section, StudentRecord
-from .checker import (HARD, MAX_HOURS, MIN_HOURS, PROBATION_HOURS, graduating_hours, history,
-                      probation)
+from .checker import HARD, MAX_HOURS, MIN_HOURS, PROBATION_HOURS, history, probation
 from .scheduler import _Search, _with_codes
 
 YEAR_HOURS = 33  # a 132-hour plan over four years
@@ -74,9 +73,6 @@ def candidates(request: ScheduleRequest, record: StudentRecord, catalog: list[Co
     top = PROBATION_HOURS if probation(record) else MAX_HOURS
     loads = [h for h in dict.fromkeys([ideal, asked or ideal, ideal + 1, ideal - 1])
              if MIN_HOURS <= h <= top]
-    if final := graduating_hours(record):
-        loads = [final] if final <= top else loads
-
     found: dict[tuple, tuple[Schedule, dict]] = {}
 
     def add(load):

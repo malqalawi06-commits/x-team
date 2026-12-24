@@ -10,6 +10,7 @@ import pytest
 from PIL import Image
 
 from app import db
+from app.models import Course, Section
 from tests.test_journey import MAIN, SECOND, confirm, confirmed, generate, publish, send, text  # noqa: F401
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -69,11 +70,40 @@ def test_a_strong_student_asks_for_21_hours(publish, login):  # noqa: F811
     assert "3.40" in page.text and "3.45" in page.text and ">79<" in page.text
     assert confirm(client).location == "/courses"
     page = text(generate(client, "I want 21 hours", "en"))
-    if "advisor's approval, which has not been given" not in page:
-        assert "You asked for 21 hours. The best possible is" in page
+    assert "You asked for 21 hours. The best possible is" in page
+    assert "advisor's approval, which has not been given" not in page
     # Work in progress is said, never assumed.
     courses = text(client.get("/courses"))
     assert "Conditional" in courses
+
+
+def test_legacy_overload_cannot_be_confirmed(app, publish, login):
+    publish()
+    extra = [Course(code=f"QA{i}", name=f"Course {i}", credits=3, difficulty=1)
+             for i in range(7)]
+    sections = [Section(course_code=c.code, section_id="1", name=c.name, credits=c.credits)
+                for c in extra]
+    with app.app_context():
+        db.save_catalog(db.load_catalog() + extra)
+        db.save_timetable(sections)
+    student = login("overload-student")
+    send(student, "/record/upload", "plan", DATA / "plans/s1002-plan.pdf")
+    assert confirm(student).location == "/courses"
+    page = generate(student, "I want 21 hours", "en")
+    keys = re.findall(r'name="schedule" value="([^"]+)"', page.text)
+    assert keys and max(len(key.split(",")) for key in keys) == 6
+    old_keys = [(s.course_code, s.section_id) for s in sections]
+    with student:
+        student.get("/schedules")
+        planning = db.load_my_planning()
+        planning.chosen, planning.finalized = old_keys, True
+        db.save_my_planning(planning)
+    rejected = student.post("/review", data={"action": "confirm"}, follow_redirects=True)
+    assert "The total is 21 hours. Your maximum is 18" in text(rejected)
+    assert "Confirm this plan" not in text(rejected)
+    with student:
+        student.get("/review")
+        assert not db.load_my_planning().finalized
 
 
 def test_an_impossible_request(confirmed):  # noqa: F811

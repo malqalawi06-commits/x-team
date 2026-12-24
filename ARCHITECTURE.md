@@ -42,7 +42,7 @@ until the first reply, which closes it. Advisor accounts are made only from the 
 | R1 | Prerequisites and minimum completed hours | 6 |
 | R2 | Courses that must be taken together | 7 |
 | R3 | No overlapping times. Back-to-back is allowed | 9 |
-| R4 | 12 to 18 hours. Up to 21 needs GPA ≥ 3.0 and advisor approval. 12 at most on probation | 3, 4, 5, 17 |
+| R4 | Website schedules are 12–18 hours, or exactly 12 on probation | 3, 4, 5 |
 | R5 | Not full. 0 seats is full, an empty cell is unknown | 10 |
 | R6 | Offered this semester, with matching credits | 8 |
 | R7 | Repeats, and no course from a group whose hours are complete | 12, 17 |
@@ -60,8 +60,8 @@ the same request always gives the same answer.
 - The team counts A+ as 4.0 and A as 3.75. The other grades follow article 15 of the guide, which has A = 4.0 and no A+. So s1001 gives 2.85 (printed 2.87), s1002 3.40 (3.45) and the sample report 2.89 (2.83). The student sees both numbers and must accept the difference.
 - The last grade of a repeated course counts.
 - A course in progress makes the courses that depend on it conditional.
-- Advisor approval is always shown as pending. The site cannot confirm it.
-- Fewer than 12 hours is allowed only if the plan shows that the student graduates with them.
+- The website applies the standard credit limits in schedule generation and final review. The
+  checker can still evaluate graduation and advisor approval exceptions for explicit callers.
 - Sections of one course at the same times count as one option.
 - Very large catalogs: the search stops after 20,000 sets of courses, so the result is valid but may not be the best.
 - A catalog with no `year` column, such as the one in `data/report-sample/`, gives a recommendation based on prerequisites, grades and load only.

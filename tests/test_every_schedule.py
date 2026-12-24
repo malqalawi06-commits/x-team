@@ -47,7 +47,7 @@ def breaks(schedule, record, catalog, timetable, wishes):
     hours = sum(s.credits for s in schedule.sections)
     hard = sum(courses[c].difficulty >= 4 for c in codes)
     probation = record.gpa < 2
-    top = 12 if probation else 21 if schedule.needs_advisor_approval and record.gpa >= 3 else 18
+    top = 12 if probation else 18
     for code in codes:
         yield "R1", not set(courses[code].prerequisites) <= passed | now
         yield "R1 unsaid", bool(set(courses[code].prerequisites) & now - passed

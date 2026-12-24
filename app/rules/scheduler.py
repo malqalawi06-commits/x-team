@@ -1,10 +1,9 @@
 """Builds up to three valid schedules. The same input always gives the same result."""
 from ..i18n import ar_hours, day_name, listed, tr
 from ..models import Course, Schedule, ScheduleRequest, ScheduleResult, Section, StudentRecord
-from .checker import (HARD, MAX_HOURS, MIN_HOURS, OVERLOAD_GPA, OVERLOAD_HOURS,
-                      PROBATION_HOURS, SOURCES, can_overload, check_eligibility, check_schedule,
-                      cite, extra_electives, graduating_hours, history, max_hard, overlap,
-                      probation)
+from .checker import (HARD, MAX_HOURS, MIN_HOURS, PROBATION_HOURS, SOURCES,
+                      check_eligibility, check_schedule, cite, extra_electives, history,
+                      max_hard, overlap, probation)
 from .matching import match_courses
 
 # Limits on the search, so an odd timetable cannot hang the page. They count
@@ -176,16 +175,9 @@ class _Search:
             return PROBATION_HOURS, tr("الحد الأعلى تحت الإنذار الأكاديمي 12 ساعة",
                                        "academic probation limits you to 12 hours")
         if target and target > MAX_HOURS:
-            if can_overload(self.record) and target <= OVERLOAD_HOURS:
-                return target, None
-            if can_overload(self.record):
-                return MAX_HOURS, tr(
-                    f"الحد الأعلى {ar_hours(MAX_HOURS)}، ويصل إلى {OVERLOAD_HOURS} فقط بموافقة المرشد",
-                    f"the maximum is {MAX_HOURS} hours, or {OVERLOAD_HOURS} with advisor approval")
             return MAX_HOURS, tr(
-                f"الحد الأعلى {ar_hours(MAX_HOURS)}، والزيادة تحتاج معدل {OVERLOAD_GPA} وموافقة المرشد",
-                f"the maximum is {MAX_HOURS} hours. More needs a GPA of {OVERLOAD_GPA} and "
-                "advisor approval")
+                f"الحد الأعلى في المرشد {ar_hours(MAX_HOURS)}",
+                f"the website's maximum is {MAX_HOURS} hours")
         return MAX_HOURS, None
 
     def run(self) -> ScheduleResult:
@@ -199,18 +191,14 @@ class _Search:
 
         limit, cut = self.limit()
         target = self.hard.target_hours or self.soft.target_hours
-        final = graduating_hours(self.record)
-        if target and target < MIN_HOURS and target != final:
+        if target and target < MIN_HOURS:
             if self.hard.target_hours:
                 return ScheduleResult(schedules=[], message=tr(
                     f"طلبت {ar_hours(target)}، والحد الأدنى للعبء الدراسي {ar_hours(MIN_HOURS)}.",
                     f"You asked for {target} hours. The minimum load is {MIN_HOURS} hours."))
             target = MIN_HOURS
         ceiling = min(limit, target or limit)
-        candidates = [h for h in range(ceiling, MIN_HOURS - 1, -1)]
-        if final and final < MIN_HOURS and final <= ceiling:
-            candidates.append(final)
-        for hours in candidates:
+        for hours in range(ceiling, MIN_HOURS - 1, -1):
             best = self.schedules(hours)
             if best:
                 return ScheduleResult(schedules=[self.present(s, hours) for s in best],
@@ -243,6 +231,9 @@ class _Search:
 
     def schedules(self, hours) -> list[list[Section]]:
         """The best three at this load: fewest broken preferences, then different courses."""
+        maximum = PROBATION_HOURS if probation(self.record) else MAX_HOURS
+        if not MIN_HOURS <= hours <= maximum:
+            return []
         best: list[tuple] = []  # (cost, 0 for the first of its course set, order, sections)
         for order, codes in enumerate(self.course_sets(hours)):
             if order >= MAX_SETS:
@@ -261,7 +252,7 @@ class _Search:
         return [
             sections for *_, sections in best
             if not check_schedule(sections, self.record, self.catalog, self.timetable,
-                                  advisor_approved=hours > MAX_HOURS)
+                                  allow_graduation_exception=False)
         ]
 
     def course_sets(self, hours):
@@ -363,14 +354,11 @@ class _Search:
                       f"{name(c)} depends on passing {listed(map(name, self.eligible[c].waiting_on))}")
                    for c in codes if self.eligible[c].waiting_on]
 
-        approval = hours > MAX_HOURS
         if probation(self.record):
             load = cite(5, "كحد أقصى")
-        elif approval:
-            load = cite(4, "إلا بموافقة")
         else:
             load = cite(4, "الحد الأعلى للعبء الدراسي للطالب غير")
-        sources = [cite(3, "لا يجوز أن يقل" if hours >= MIN_HOURS else "المتوقع تخرجه"), load]
+        sources = [cite(3, "لا يجوز أن يقل"), load]
         sources += [self.eligible[c].source for c in codes if self.eligible[c].source]
         sources.append(cite(*SOURCES["R3"]))
         sources.append(cite(11, "أكثر من مادة واحدة" if probation(self.record)
@@ -382,5 +370,4 @@ class _Search:
             met_conditions=conditions, met_preferences=met, unmet_preferences=unmet,
             conditional_on=waiting,
             difficult_courses=sum(self.courses[c].difficulty >= HARD for c in codes),
-            sources=sorted(unique.values(), key=lambda s: s.article),
-            needs_advisor_approval=approval)
+            sources=sorted(unique.values(), key=lambda s: s.article))

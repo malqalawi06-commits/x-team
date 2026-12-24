@@ -11,7 +11,7 @@ from ..ai.choose import choose
 from ..ai.understand import understand_request
 from ..i18n import tr
 from ..models import Day, ScheduleRequest, Wishes
-from ..rules.checker import can_overload, check_eligibility, probation, rule_report
+from ..rules.checker import MAX_HOURS, MIN_HOURS, check_eligibility, probation, rule_report
 from ..rules.matching import match_courses
 from ..rules.recommend import REASONS, best, candidates
 from ..rules.scheduler import build_schedules, wish_items
@@ -86,7 +86,7 @@ def preferences(record):
         choices=[c for c in catalog if c.code in {
             e.course_code for e in check_eligibility(record, catalog, db.load_timetable())
             if e.allowed}],
-        notes=_notes(current, record), days=list(Day), max_hours=12 if probation(record) else 21,
+        notes=_notes(current, record), days=list(Day),
         times=[f"{h:02}:{m:02}" for h in range(8, 22) for m in (0, 30)],
     )
 
@@ -187,19 +187,12 @@ def _notes(asked: ScheduleRequest, record) -> list[str]:
     elif probation(record) and hours > 12:
         notes.append(tr("أنت تحت الإنذار الأكاديمي، والحد الأعلى لك 12 ساعة (المادة 5).",
                         "You are on academic probation, so your maximum is 12 hours (article 5)."))
-    elif hours > 21:
-        notes.append(tr("لا يجوز تجاوز 21 ساعة في أي حال (المادة 4).",
-                        "No one may take more than 21 hours (article 4)."))
-    elif hours > 18:
-        notes.append(tr("أكثر من 18 ساعة يحتاج موافقة المرشد الأكاديمي. لم تُمنح هذه الموافقة بعد.",
-                        "More than 18 hours needs your academic advisor's approval, which has "
-                        "not been given yet.") if can_overload(record) else tr(
-                        "أكثر من 18 ساعة يحتاج معدل 3.0 على الأقل وموافقة المرشد (المادة 4).",
-                        "More than 18 hours needs a GPA of at least 3.0 and advisor approval "
-                        "(article 4)."))
-    elif hours < 12:
-        notes.append(tr("الحد الأدنى 12 ساعة، إلا لمن يتخرج هذا الفصل (المادة 3).",
-                        "The minimum is 12 hours, unless you graduate this semester (article 3)."))
+    elif hours > MAX_HOURS:
+        notes.append(tr(f"الحد الأعلى للجداول في المرشد {MAX_HOURS} ساعة.",
+                        f"Schedules on this website are capped at {MAX_HOURS} hours."))
+    elif hours < MIN_HOURS:
+        notes.append(tr(f"الحد الأدنى للجداول في المرشد {MIN_HOURS} ساعة.",
+                        f"The minimum load on this website is {MIN_HOURS} hours."))
     if hard.earliest_start and hard.latest_end and hard.earliest_start >= hard.latest_end:
         notes.append(tr("وقت البداية بعد وقت النهاية. صحّح أحدهما.",
                         "The start time is after the end time. Correct one of them."))
@@ -345,6 +338,6 @@ def review(record):
     hours = sum(s.credits for s in sections)
     return render_template(
         "final.html", sections=sections, hours=hours, report=report, valid=valid,
-        finalized=planning.finalized and valid, week=week(sections), approval=hours > 18,
+        finalized=planning.finalized and valid, week=week(sections),
         pending=[line for line in report if line.status == "pending"],
     )
