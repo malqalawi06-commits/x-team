@@ -92,9 +92,9 @@ def plan(sample, catalog):
 
 
 @pytest.mark.parametrize("sample,gpa,hours,probation", [
-    ("s1001", 2.87, 50, False),
-    ("s1002", 3.45, 79, False),
-    ("s1003", 1.45, 29, True),
+    ("s1001", 2.91, 50, False),
+    ("s1002", 3.33, 79, False),
+    ("s1003", 1.66, 29, True),
 ])
 def test_plan_totals(sample, gpa, hours, probation, catalog):
     record = plan(sample, catalog)
@@ -165,7 +165,7 @@ def test_report_sample():
                         course_codes=[k for k in credits if k.startswith("770202")])
     record = calculate_totals(StudentRecord(courses=courses, printed_gpa=2.83,
                                             requirements=[group], confirmed=True))
-    assert (record.gpa, record.completed_hours) == (2.92, 110)
+    assert (record.gpa, record.completed_hours) == (2.95, 110)
     assert record.questions and "2.83" in record.questions[0].text
     entries = {e.course_code: e for e in check_eligibility(record, catalog, timetable)}
     project = entries["7704041121"]

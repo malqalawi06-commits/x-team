@@ -42,7 +42,7 @@ def test_individual_rules(rule):
     elif rule == "R6":
         sections[0] = sections[0].model_copy(update={"section_id": "fake"})
     elif rule == "R7":
-        record.courses = [taken("0", "C")]
+        record.courses = [taken("0", "C+")]
     elif rule == "R8":
         second_section = timetable[0].model_copy(update={"section_id": "2"})
         timetable.append(second_section)
@@ -83,7 +83,7 @@ def test_repeats_exemptions_and_withdrawals():
                  taken("x", "W", "2026-1"), taken("y", "I"), taken("z", "P"),
                  taken("u", None, status="exempt"), taken("v", "F")]
     calculate_totals(r)
-    assert (r.gpa, r.completed_hours, r.on_probation) == (0.5, 9, True)
+    assert (r.gpa, r.completed_hours, r.on_probation) == (0.75, 9, True)
 
 
 def wishes(**kwargs):
@@ -183,3 +183,30 @@ def test_printed_gpa_and_hours_are_reviewed_independently(printed_hours):
     assert [q.id for q in record.questions] == (
         ["rules-gpa", "rules-hours"] if printed_hours == 6 else ["rules-gpa"]
     )
+
+
+@pytest.mark.parametrize("grade,allowed", [("C-", True), ("C", True), ("C+", False)])
+def test_repeat_threshold_for_eligibility_and_schedule(grade, allowed):
+    record, catalog, timetable = sample()
+    record.courses = [taken("0", grade)]
+    entry = check_eligibility(record, catalog, timetable)[0]
+    assert entry.allowed is allowed
+    violations = check_schedule(timetable, record, catalog, timetable)
+    assert [v.rule for v in violations] == ([] if allowed else ["R7"])
+    if not allowed:
+        assert entry.source.article == 12
+        assert "أعلى من C" in entry.source.quote
+
+
+def test_hashemite_scale_uses_best_attempt_and_counts_credits_once():
+    record = StudentRecord(courses=[
+        taken("x", "C", "2025-1"),
+        taken("x", "F", "2025-2"),
+        taken("y", "أ", "2025-2"),
+        taken("z", "A+", "2025-2"),
+        taken("w", "+د", "2025-2"),
+    ])
+    calculate_totals(record)
+    assert record.gpa == 2.94  # (2.25 + 3.75 + 4.00 + 1.75) / 4
+    assert record.completed_hours == 12
+    assert not record.on_probation
