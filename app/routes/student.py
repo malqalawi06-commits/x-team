@@ -2,10 +2,11 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from .. import db
 from ..ai.understand import understand_request
-from ..files.plan import calculate_totals, read_plan
+from ..files.plan import read_plan
 from ..files.tables import BadFile
 from ..rules.checker import check_eligibility
 from ..rules.scheduler import build_schedules
+from ..rules.totals import calculate_totals
 from .auth import role_required
 
 bp = Blueprint("student", __name__)

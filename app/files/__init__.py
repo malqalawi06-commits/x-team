@@ -1,1 +1,1 @@
-"""Member 2: reading the admin's CSV files and the student's plan."""
+"""tables.py (interface and database): admin CSV files. plan.py (agent): study plans."""

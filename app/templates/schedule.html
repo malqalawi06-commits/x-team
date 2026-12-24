@@ -6,7 +6,7 @@
   <label>اكتب طلبك <textarea name="text" rows="3" required>{{ text }}</textarea></label>
   <button>اقترح جدولا</button>
 </form>
-{# TODO (member 3): show these properly. #}
+{# TODO (interface): show these properly. #}
 {% if understood %}<h2>ما فهمته</h2><pre dir="ltr">{{ understood.model_dump_json(indent=2) }}</pre>{% endif %}
 {% if result %}<h2>الجداول</h2><pre dir="ltr">{{ result.model_dump_json(indent=2) }}</pre>{% endif %}
 {% endblock %}

@@ -14,7 +14,7 @@
   <tr><td>{{ course.code }}</td><td>{{ course.name }}</td><td>{{ course.credits }}</td><td>{{ course.grade or '؟' }}</td></tr>
   {% endfor %}
 </table>
-{# TODO (member 2): a form to answer these questions. #}
+{# TODO (interface): a form to answer these questions. #}
 {% for question in record.questions %}<p class="notice">{{ question.text }}</p>{% endfor %}
 {% if record.confirmed %}
 <p>تم تأكيد الخطة.</p>

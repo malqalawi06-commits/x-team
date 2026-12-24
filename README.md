@@ -15,12 +15,14 @@ Run the tests with `python -m pytest`.
 
 ## Who owns what
 
-| Folder | Owner | Contents |
-|---|---|---|
-| `app/rules/` | Member 1 | The nine rules and the schedule builder |
-| `app/files/` | Member 2 | CSV upload, plan reading, GPA |
-| `app/ai/`, `app/routes/`, `app/templates/` | Member 3 | Groq, guide search, pages |
-| `app/models.py` | Everyone | Shared data shapes: agree before changing them |
+| Owner | Files |
+|---|---|
+| Interface and database | `app/templates/`, `app/static/`, `app/routes/`, `app/db.py`, `app/schema.sql`, `app/files/tables.py` |
+| Backend | `app/rules/` |
+| Agent | `app/ai/`, `app/files/plan.py` |
+| Everyone | `app/models.py`: agree before changing it |
+
+The full task list is in [TASKS.md](TASKS.md).
 
 Functions that raise `NotImplementedError` are the to-do list. Their pages say
 "not built yet" until then.

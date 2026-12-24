@@ -8,8 +8,3 @@ def read_plan(data: bytes, filename: str, catalog: list[Course]) -> StudentRecor
     the header: the student's name and number are printed there.
     """
     raise NotImplementedError("read_plan")
-
-
-def calculate_totals(record: StudentRecord) -> StudentRecord:
-    """Fill gpa and completed_hours. For repeats, see article 12 of the guide."""
-    raise NotImplementedError("calculate_totals")
