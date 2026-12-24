@@ -16,7 +16,11 @@ def data():
             if "catalog" in request.files:
                 db.save_catalog(read_catalog(request.files["catalog"].read()))
             elif "timetable" in request.files:
-                sections = read_timetable(request.files["timetable"].read(), db.load_catalog())
+                if not db.load_catalog():
+                    raise BadFile("ارفع فهرس المواد أولًا")
+                sections = read_timetable(
+                    request.files["timetable"].read(), db.load_catalog()
+                )
                 db.save_timetable(sections)
             else:
                 raise BadFile("اختر ملفا أولا")

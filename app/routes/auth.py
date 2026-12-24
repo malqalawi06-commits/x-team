@@ -2,7 +2,15 @@ from functools import wraps
 
 import click
 from flask import (
-    Blueprint, abort, flash, g, redirect, render_template, request, session, url_for,
+    Blueprint,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -15,13 +23,16 @@ bp = Blueprint("auth", __name__, cli_group=None)
 def load_user():
     g.user = None
     if "user_id" in session:
-        g.user = get_db().execute(
-            "SELECT * FROM users WHERE id = ?", (session["user_id"],)
-        ).fetchone()
+        g.user = (
+            get_db()
+            .execute("SELECT * FROM users WHERE id = ?", (session["user_id"],))
+            .fetchone()
+        )
 
 
 def role_required(role: str):
     """Server-side check: logged in, and with this role."""
+
     def decorate(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
@@ -30,7 +41,9 @@ def role_required(role: str):
             if g.user["role"] != role:
                 abort(403)
             return view(*args, **kwargs)
+
         return wrapped
+
     return decorate
 
 
@@ -38,16 +51,25 @@ def role_required(role: str):
 def index():
     if g.user is None:
         return redirect(url_for("auth.login"))
-    return redirect(url_for("admin.data" if g.user["role"] == "admin" else "student.plan"))
+    return redirect(
+        url_for("admin.data" if g.user["role"] == "admin" else "student.plan")
+    )
 
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        user = get_db().execute(
-            "SELECT * FROM users WHERE number = ?", (request.form.get("number", ""),)
-        ).fetchone()
-        if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+        user = (
+            get_db()
+            .execute(
+                "SELECT * FROM users WHERE number = ?",
+                (request.form.get("number", ""),),
+            )
+            .fetchone()
+        )
+        if user and check_password_hash(
+            user["password_hash"], request.form.get("password", "")
+        ):
             session.clear()
             session["user_id"] = user["id"]
             return redirect(url_for("auth.index"))
@@ -76,3 +98,15 @@ def add_user(number, name, role, password):
             (number, name, role, generate_password_hash(password)),
         )
     click.echo(f"Saved {role} {number}")
+
+
+@bp.after_app_request
+def private_responses(response):
+    if g.get("user"):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@bp.app_errorhandler(413)
+def too_large(error):
+    return "حجم الملف يتجاوز 10 ميغابايت", 413

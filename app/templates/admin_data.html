@@ -1,15 +1,12 @@
 {% extends "base.html" %}
-{% block title %}البيانات{% endblock %}
-{% block content %}
-<h1>بيانات الفصل</h1>
-<form method="post" enctype="multipart/form-data">
-  <label>دليل المواد (CSV) <input type="file" name="catalog" accept=".csv" required></label>
-  <button>رفع</button>
-</form>
-<p>المواد المحملة: {{ courses|length }}</p>
-<form method="post" enctype="multipart/form-data">
-  <label>الجدول الدراسي (CSV) <input type="file" name="timetable" accept=".csv" required></label>
-  <button>رفع</button>
-</form>
-<p>الشعب المحملة: {{ sections|length }}</p>
-{% endblock %}
+{% block title %}بيانات الفصل{% endblock %}
+{% block content %}<h1>بيانات الفصل</h1>
+<p>ارفع الفهرس ثم جدول الشعب. عند تغيير الفهرس يلزم تحديث الجدول وإعادة تأكيد الخطط.</p>
+<div class="grid"><article>المواد<strong>{{ courses|length }}</strong></article>
+<article>الشعب<strong>{{ sections|length }}</strong></article>
+<article>بلا وقت محدد<strong>{{ sections|rejectattr('meetings')|list|length }}</strong></article>
+<article>شعب ممتلئة<strong>{{ sections|selectattr('seats','equalto',0)|list|length }}</strong></article></div>
+{% for key,title in [('catalog','١ • فهرس المواد'),('timetable','٢ • جدول الشعب')] %}
+<form method="post" class="panel row" enctype="multipart/form-data"><label>{{ title }} (CSV)
+<input type="file" name="{{ key }}" accept=".csv" required></label><button>رفع الملف</button></form>
+{% endfor %}{% endblock %}

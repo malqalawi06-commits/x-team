@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}اسأل الدليل{% endblock %}
+{% block content %}
+<h1>اسأل دليل التسجيل</h1>
+<p>اطرح سؤالك بالعربية أو الإنجليزية. نعرض مقتطفات من دليل المسابقة للقواعد الأساسية في الفصل الرئيسي.</p>
+<form method="post" class="panel row"><label>سؤالك<input dir="auto" maxlength="500" name="question" required value="{{ question }}" placeholder="متى يُرفع الإنذار الأكاديمي؟"></label><button>بحث في الدليل</button></form>
+{% if sources==[] %}<p class="notice">لا توجد إجابة في دليل التسجيل ضمن القواعد المعروضة لهذا السؤال. يرجى مراجعة دائرة القبول والتسجيل.</p>{% endif %}
+{% for s in sources or [] %}<article><h2>المادة {{ s.article }} {% if s.page %}· صفحة {{ s.page }}{% endif %}</h2><blockquote>{{ s.quote }}</blockquote></article>{% endfor %}
+{% endblock %}

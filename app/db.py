@@ -30,18 +30,31 @@ def init_db():
 
 def _save_upload(kind: str, body: bytes):
     with get_db() as db:
-        db.execute("INSERT INTO uploads (kind, body) VALUES (?, ?)", (kind, body.decode("utf-8")))
+        db.execute(
+            "INSERT INTO uploads (kind, body) VALUES (?, ?)",
+            (kind, body.decode("utf-8")),
+        )
 
 
 def _load_upload(kind: str) -> str:
-    row = get_db().execute(
-        "SELECT body FROM uploads WHERE kind = ? ORDER BY id DESC LIMIT 1", (kind,)
-    ).fetchone()
+    row = (
+        get_db()
+        .execute(
+            "SELECT body FROM uploads WHERE kind = ? ORDER BY id DESC LIMIT 1", (kind,)
+        )
+        .fetchone()
+    )
     return row["body"] if row else "[]"
 
 
 def save_catalog(courses: list[Course]):
-    _save_upload("catalog", _COURSES.dump_json(courses))
+    body = _COURSES.dump_json(courses).decode("utf-8")
+    with get_db() as db:
+        if body == _load_upload("catalog"):
+            return
+        db.execute("INSERT INTO uploads (kind,body) VALUES ('catalog',?)", (body,))
+        db.execute("INSERT INTO uploads (kind,body) VALUES ('timetable','[]')")
+        db.execute("UPDATE records SET body=json_set(body,'$.confirmed',json('false'))")
 
 
 def load_catalog() -> list[Course]:
@@ -59,6 +72,7 @@ def load_timetable() -> list[Section]:
 # These two take no student id on purpose: they only reach the logged-in
 # student's own record.
 
+
 def save_my_record(record: StudentRecord):
     with get_db() as db:
         db.execute(
@@ -69,7 +83,9 @@ def save_my_record(record: StudentRecord):
 
 
 def load_my_record() -> StudentRecord | None:
-    row = get_db().execute(
-        "SELECT body FROM records WHERE user_id = ?", (g.user["id"],)
-    ).fetchone()
+    row = (
+        get_db()
+        .execute("SELECT body FROM records WHERE user_id = ?", (g.user["id"],))
+        .fetchone()
+    )
     return StudentRecord.model_validate_json(row["body"]) if row else None
