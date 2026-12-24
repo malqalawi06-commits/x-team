@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_parts.html" import source %}
+{% macro question(i, q) %}<div class="ask {{ 'answered' if q.answer }}">
+{% if q.options|length==1 %}<p>{{ tr(q.text, q.text_en or q.text) }}</p><label class="check"><input type="checkbox" name="answer{{ i }}" value="{{ q.options[0] }}" {% if q.answer==q.options[0] %}checked{% endif %}> {% if q.id.endswith(':credits') %}{{ tr('اعتمد ساعات الفهرس:','Use the catalog hours:') }} {{ q.options[0] }}{% else %}{{ label(q.options[0]) }}{% endif %}</label>
+{% else %}<label>{{ tr(q.text, q.text_en or q.text) }}
+{% if q.options %}<select name="answer{{ i }}"><option value="">{{ tr('اختر الإجابة','Choose an answer') }}</option>
+{% for opt in q.options %}<option value="{{ opt }}" {% if q.answer==opt %}selected{% endif %}>{% if opt in names %}{{ opt }} · {{ names[opt] }}{% else %}{{ label(opt) }}{% endif %}</option>{% endfor %}</select>
+{% else %}<input name="answer{{ i }}" dir="ltr" maxlength="100" value="{{ q.answer or '' }}">{% endif %}</label>{% endif %}</div>{% endmacro %}
+{% block title %}{{ tr('مراجعة السجل','Review Record') }}{% endblock %}
+{% block content %}
+<h1>{{ tr('راجع سجلك الأكاديمي','Review your academic record') }}</h1>
+{% if record.confirmed %}<p class="notice good">{{ tr('سجلك مؤكد. أي تعديل يحتاج تأكيدًا جديدًا ويلغي الجدول الذي اخترته.','Your record is confirmed. Any change needs a new confirmation and clears the schedule you chose.') }} <a class="link" href="{{ url_for('planning.courses') }}">{{ tr('المواد المتاحة','Available courses') }}</a></p>
+{% elif record.courses and open_items %}<p class="notice">{{ tr('بنود تحتاج إجابتك قبل التأكيد:','Items that need your answer before you confirm:') }} <b>{{ open_items }}</b></p>
+{% elif record.courses %}<p class="notice good">{{ tr('قرأنا كل الصفوف. قارنها بخطتك ثم أكّدها.','Every row was read. Compare them with your plan, then confirm.') }}</p>{% endif %}
+{% for problem in general %}<p class="notice bad">{{ problem }}</p>{% endfor %}
+<div class="stats">
+<div><span>{{ tr('المعدل التراكمي','GPA') }}</span><b>{{ '%.2f'|format(record.gpa) if record.gpa is not none else '—' }}</b><small>{% if record.printed_gpa is not none %}{{ tr('المطبوع في خطتك','Printed in your plan') }} {{ '%.2f'|format(record.printed_gpa) }}{% endif %}</small></div>
+<div><span>{{ tr('الساعات المنجزة','Completed hours') }}</span><b>{{ record.completed_hours }}</b><small>{% if record.printed_hours is not none %}{{ tr('المطبوعة في خطتك','Printed in your plan') }} {{ record.printed_hours }}{% endif %}</small></div>
+<div><span>{{ tr('الوضع الأكاديمي','Academic standing') }}</span><b>{{ tr('إنذار أكاديمي','On probation') if record.on_probation else tr('منتظم','Good standing') }}</b><small>{% if record.on_probation %}{{ tr('الحد الأعلى 12 ساعة','12 hours at most') }}{% endif %}</small></div>
+</div>
+<form method="post" id="record" data-busy="{{ tr('نحفظ السجل…','Saving your record…') }}">
+{% if other_questions %}<section class="card"><h2>{{ tr('تحقق من هذه النقاط','Check these points') }}</h2>{% for i,q in other_questions %}{{ question(i,q) }}{% endfor %}</section>{% endif %}
+<datalist id="codes">{% for c in catalog %}<option value="{{ c.code }}">{{ c.name }}</option>{% endfor %}</datalist>
+<div class="scroll"><table class="record"><caption>{{ tr('المواد المقروءة من خطتك','Courses read from your plan') }} ({{ record.courses|length }})</caption>
+<thead><tr><th>{{ tr('الرمز','Code') }}</th><th>{{ tr('المادة','Course') }}</th><th>{{ tr('الساعات','Hours') }}</th><th>{{ tr('التقدير','Grade') }}</th><th>{{ tr('الفصل','Term') }}</th><th>{{ tr('الحالة','Status') }}</th><th>{{ tr('ملاحظات','Notes') }}</th><th>{{ tr('حذف','Delete') }}</th></tr></thead>
+<tbody>{% for c in record.courses %}{% set i=loop.index0 %}{% set asked=row_questions.get(i) %}{% set wrong=rows.get(i) %}
+<tr class="{{ 'flag' if asked or wrong }}">
+<td>{% if asked %}<bdi>{{ c.code or '—' }}</bdi>{% else %}<input aria-label="{{ tr('رمز الصف','Code, row') }} {{ i+1 }}" dir="ltr" name="code{{ i }}" list="codes" value="{{ c.code }}">{% endif %}</td>
+<td><bdi>{{ c.name or tr('غير معروفة','Unknown') }}</bdi></td><td>{{ c.credits or '—' }}</td>
+<td>{% if asked %}<bdi dir="ltr">{{ label(grade_label(c)) or '؟' }}</bdi>{% else %}<select dir="ltr" aria-label="{{ tr('تقدير الصف','Grade, row') }} {{ i+1 }}" name="grade{{ i }}"><option value="">—</option>{% for x in grades %}<option value="{{ x }}" {% if grade_label(c)==x %}selected{% endif %}>{{ label(x) }}</option>{% endfor %}</select>{% endif %}</td>
+<td><bdi>{{ c.term or '—' }}</bdi></td>
+<td>{% if asked or c.status=='unclear' %}<span class="tag warn">{{ tr('غير واضح','Unclear') }}</span>{% elif c.status=='in_progress' %}<span class="tag info">{{ tr('قيد الدراسة','In progress') }}</span>{% elif c.status=='exempt' %}<span class="tag">{{ tr('معفى','Exempt') }}</span>{% elif c.grade=='F' %}<span class="tag bad">{{ tr('راسب','Failed') }}</span>{% elif c.grade=='W' %}<span class="tag">{{ tr('منسحب','Withdrawn') }}</span>{% elif c.grade=='I' %}<span class="tag warn">{{ tr('غير مكتمل','Incomplete') }}</span>{% else %}<span class="tag good">{{ tr('ناجح','Passed') }}</span>{% endif %}</td>
+<td>{% for n,q in asked or [] %}{{ question(n,q) }}{% endfor %}{% for problem in wrong or [] %}<p class="problem">{{ problem }}</p>{% endfor %}
+{% if wrong and c.code and c.code not in names and c.credits and c.status!='unclear' %}<label class="check"><input type="checkbox" name="keep{{ i }}"> {{ tr('أبقِها كما هي مطبوعة','Keep it as printed') }}</label>{% endif %}
+{% if c.outside_catalog %}<small>{{ tr('خارج الفهرس، محسوبة كما طُبعت','Outside the catalog, counted as printed') }}</small>{% endif %}
+{% if c.code and record.courses|selectattr('code','equalto',c.code)|list|length>1 %}<small>{{ tr('مادة معادة: تُحتسب آخر علامة','Repeated: the last grade counts') }}</small>{% endif %}</td>
+<td><input aria-label="{{ tr('حذف الصف','Delete row') }} {{ i+1 }}" type="checkbox" name="drop{{ i }}"></td></tr>{% endfor %}
+{% set i=record.courses|length %}<tr class="new"><td><input aria-label="{{ tr('رمز مادة جديدة','New course code') }}" dir="ltr" name="code{{ i }}" list="codes" placeholder="{{ tr('رمز المادة','Course code') }}"></td><td colspan="2" class="muted">{{ tr('أضف مادة ناقصة','Add a missing course') }}</td>
+<td><select dir="ltr" aria-label="{{ tr('تقدير مادة جديدة','New course grade') }}" name="grade{{ i }}"><option value="">—</option>{% for x in grades %}<option value="{{ x }}">{{ label(x) }}</option>{% endfor %}</select></td><td colspan="4"></td></tr>
+</tbody></table></div>
+<p><button type="button" class="second" data-add-row hidden>{{ tr('إضافة صف آخر','Add another row') }}</button></p>
+<div class="actions"><button name="action" value="confirm">{{ tr('تأكيد السجل الأكاديمي','Confirm Academic Record') }}</button><button name="action" value="save" class="second">{{ tr('حفظ التعديلات','Save changes') }}</button></div></form>
+<details><summary>{{ tr('حذف خطتي','Delete my plan') }}</summary><form method="post" action="{{ url_for('record.delete') }}"><p>{{ tr('يحذف سجلك وتفضيلاتك وجدولك المختار نهائيًا.','Permanently deletes your record, preferences and chosen schedule.') }}</p><button class="danger">{{ tr('حذف نهائي','Delete permanently') }}</button></form></details>
+{% endblock %}

@@ -1,25 +1,19 @@
 {% extends "base.html" %}
-{% block title %}المواد المتاحة{% endblock %}
+{% from "_parts.html" import source %}
+{% macro item(e) %}{% set c=by_code[e.course_code] %}<article class="course">
+<h3><bdi>{{ c.name }}</bdi></h3><p class="meta"><bdi>{{ c.code }}</bdi> · {{ hours_text(c.credits) }} · {{ tr('الصعوبة','Difficulty') }} {{ c.difficulty }}/5</p>
+<p>{{ e.reason }}</p>{{ source(e.source) }}
+{% if e.allowed and unlocks[c.code] %}<p class="muted">{{ tr('إذا أجّلتها أو رسبت فيها تتأخر:','If you postpone or fail it, these wait:') }} {% for x in unlocks[c.code] %}<bdi>{{ x.name }}</bdi>{{ tr('، ',', ') if not loop.last }}{% endfor %}</p>{% endif %}</article>{% endmacro %}
+{% block title %}{{ tr('المواد المتاحة','Available Courses') }}{% endblock %}
 {% block content %}
-<h1>ماذا أستطيع أن أسجّل؟</h1>
-<details><summary>المادة 12 من دليل المسابقة</summary>{{ repeat.quote }}</details>
-<p>الأهلية لا تضمن توافق موعد الشعبة مع باقي الجدول. تحتاج المواد المشروطة إلى نجاحك أولًا.</p>
-<a class="btn" href="/schedule">بناء الجدول ←</a>
-<details {% if focus %}open{% endif %}><summary>ماذا لو أجّلت مادة؟</summary>
-<form class="row panel" method="get"><label>اختر مادة لمقارنة اجتيازها بتأجيلها
-<select required name="focus"><option value="">اختر من المواد المتاحة</option>
-{% for item in results if item.allowed %}<option value="{{ item.course_code }}" {% if item.course_code==focus %}selected{% endif %}>{{ names[item.course_code] }}</option>{% endfor %}
-</select></label><button>اعرض الأثر</button></form>
-{% if focus %}
-<p>تشترط المواد التالية اجتياز <b>{{ names[focus] }}</b> وفق الفهرس (المادة 6).</p>
-<ul>{% for course in unlocked %}<li>{{ course.name }} • <bdi>{{ course.code }}</bdi></li>{% else %}<li>لا توجد مواد تعتمد عليها مباشرة.</li>{% endfor %}</ul>
-<p>تحقق أيضًا من بقية المتطلبات والساعات والطرح.</p>
-{% endif %}</details>
-{% for state,title in [('yes','متاحة'),('maybe','مشروطة بالنجاح'),('no','غير متاحة')] %}
-{% set items=[] %}{% for item in results %}{% if ('no' if not item.allowed else 'maybe' if item.conditional else 'yes')==state %}{% set _=items.append(item) %}{% endif %}{% endfor %}
-<details {% if state!='no' %}open{% endif %}><summary>{{ title }} · {{ items|length }}</summary>
-{% for item in items %}<article>
-<b>{{ names[item.course_code] }}</b> <bdi>{{ item.course_code }}</bdi> • {{ item.reason }}{% if item.offered_as %}<p>رموز مشابهة تحتاج مراجعة: {{ item.offered_as|join("، ") }}</p>{% endif %}
-<details><summary>المادة {{ item.source.article }} من الدليل</summary>{{ item.source.quote }}</details>
-</article>{% endfor %}</details>{% endfor %}
-{% endblock %}
+<h1>{{ tr('المواد المتاحة لك هذا الفصل','Courses available to you this semester') }}</h1>
+{% if not published %}<section class="card empty"><h2>{{ tr('جدول هذا الفصل لم يُنشر بعد','This semester\'s timetable is not published yet') }}</h2><p>{{ tr('سجلك محفوظ ومؤكد. ستظهر المواد هنا عندما تنشر دائرة التسجيل الجدول.','Your record is saved and confirmed. Courses appear here once the registration office publishes the timetable.') }}</p></section>
+{% else %}
+<div class="stats"><div><span>{{ tr('متاحة','Eligible') }}</span><b>{{ eligible|length }}</b></div><div><span>{{ tr('مشروطة','Conditional') }}</span><b>{{ conditional|length }}</b></div><div><span>{{ tr('غير متاحة','Not eligible') }}</span><b>{{ ineligible|length }}</b></div><div><span>{{ tr('مجتازة','Completed') }}</span><b>{{ finished|length }}</b></div></div>
+<div class="actions"><a class="btn" href="{{ url_for('planning.preferences') }}">{{ tr('التالي: تفضيلات الجدول','Next: schedule preferences') }}</a></div>
+<h2>{{ tr('متاحة','Eligible') }}</h2>
+{% if eligible %}<div class="grid">{% for e in eligible %}{{ item(e) }}{% endfor %}</div>{% else %}<p class="card empty">{{ tr('لا توجد مواد متاحة لك هذا الفصل. راجع أسباب المواد غير المتاحة أدناه، أو تواصل مع مرشدك الأكاديمي.','No courses are open to you this semester. See the reasons below, or contact your academic advisor.') }}</p>{% endif %}
+{% if conditional %}<h2>{{ tr('متاحة بشرط النجاح','Conditional on passing') }}</h2><p>{{ tr('تعتمد على مواد تدرسها الآن. إذا لم تنجح فيها فلن تتمكن من تسجيل هذه المواد.','These depend on courses you are taking now. If you do not pass them, you cannot register these.') }}</p><div class="grid">{% for e in conditional %}{{ item(e) }}{% endfor %}</div>{% endif %}
+<details class="block"><summary>{{ tr('غير متاحة','Not eligible') }} ({{ ineligible|length }})</summary><div class="grid">{% for e in ineligible %}{{ item(e) }}{% endfor %}</div></details>
+<details class="block"><summary>{{ tr('مجتازة','Completed') }} ({{ finished|length }})</summary><div class="grid">{% for e in finished %}{{ item(e) }}{% endfor %}</div></details>
+{% endif %}{% endblock %}

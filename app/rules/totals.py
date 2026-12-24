@@ -1,10 +1,12 @@
 from decimal import Decimal, ROUND_HALF_UP
 
+from ..i18n import ACCEPT
 from ..models import CourseStatus, Question, StudentRecord
 
-# Tenths of a point, article 15. A+ is provisional for imported plans.
-POINTS = {"A+": 40, "A": 40, "A-": 37, "B+": 33, "B": 30, "B-": 27,
-          "C+": 23, "C": 20, "C-": 17, "D+": 13, "D": 10, "F": 0}
+# Hundredths of a point. A+ = 4.0 and A = 3.75 are the team's decision.
+# The rest is article 15 of the guide, which has A = 4.0 and no A+.
+POINTS = {"A+": 400, "A": 375, "A-": 370, "B+": 330, "B": 300, "B-": 270,
+          "C+": 230, "C": 200, "C-": 170, "D+": 130, "D": 100, "F": 0}
 
 
 def outcomes(record):
@@ -28,17 +30,22 @@ def calculate_totals(record: StudentRecord) -> StudentRecord:
     record.completed_hours = sum(h for g, h in rows if g != "F")
     hours = sum(h for g, h in rows if g in POINTS)
     points = sum(POINTS[g] * h for g, h in rows if g in POINTS)
-    record.gpa = float((Decimal(points) / (10 * hours)).quantize(
+    record.gpa = float((Decimal(points) / (100 * hours)).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP)) if hours else None
-    record.on_probation = bool(hours and points < 20 * hours)
+    record.on_probation = bool(hours and points < 200 * hours)
 
     discrepancies = []
     if record.printed_gpa is not None and record.gpa != record.printed_gpa:
-        message = f"المعدل المطبوع {record.printed_gpa} والمحسوب {record.gpa} وفق المادة 15. "
-        if any(g == "A+" for g, _ in rows):
-            message += "اعتُبر A+ مؤقتًا 4 لغيابه عن السلم. "
+        text = (f"المعدل المطبوع في خطتك {record.printed_gpa}، والمحسوب من علاماتك "
+                f"{record.gpa}. ")
+        text_en = (f"Your plan prints a GPA of {record.printed_gpa}. Your grades give "
+                   f"{record.gpa}. ")
+        if any(g in ("A+", "A") for g, _ in rows):
+            text += "نحسب A+ = 4.0 و A = 3.75، وقد تستخدم خطتك سلمًا آخر. "
+            text_en += "We count A+ as 4.0 and A as 3.75. Your plan may use another scale. "
         discrepancies.append(Question(
-            id="rules-gpa", text=message + "هل تؤكد العلامات وسلم التقديرات؟",
+            id="rules-gpa", text=text + "راجع العلامات في الجدول.",
+            text_en=text_en + "Check the grades in the table.", options=[ACCEPT],
         ))
     if record.printed_hours is not None and record.printed_hours != record.completed_hours:
         discrepancies.append(Question(
@@ -46,8 +53,13 @@ def calculate_totals(record: StudentRecord) -> StudentRecord:
             text=(
                 f"الساعات المنجزة المطبوعة {record.printed_hours}، "
                 f"والمحسوبة {record.completed_hours}. "
-                "هل تؤكد عدد الساعات المنجزة في الخطة؟"
+                "تأكد من عدم وجود صف ناقص أو زائد."
             ),
+            text_en=(
+                f"Your plan prints {record.printed_hours} completed hours. The rows give "
+                f"{record.completed_hours}. Check for a missing or extra row."
+            ),
+            options=[ACCEPT],
         ))
 
     totals_question_ids = {"rules-gpa", "rules-hours"}

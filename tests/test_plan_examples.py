@@ -92,8 +92,8 @@ def plan(sample, catalog):
 
 
 @pytest.mark.parametrize("sample,gpa,hours,probation", [
-    ("s1001", 2.87, 50, False),
-    ("s1002", 3.45, 79, False),
+    ("s1001", 2.85, 50, False),
+    ("s1002", 3.40, 79, False),
     ("s1003", 1.45, 29, True),
 ])
 def test_plan_totals(sample, gpa, hours, probation, catalog):
@@ -113,7 +113,8 @@ def test_failed_data_structures_blocks_database_and_lab(catalog, timetable):
 def test_best_feasible_load(sample, target, expected, catalog, timetable):
     record = plan(sample, catalog)
     empty = Wishes(target_hours=None, earliest_start=None, latest_end=None,
-                   free_days=[], wanted_courses=[], avoided_courses=[])
+                   free_days=[], wanted_courses=[], avoided_courses=[],
+                   avoid_difficult=False)
     request = ScheduleRequest(
         conditions=empty, preferences=empty.model_copy(update={"target_hours": target}),
         not_understood=[],
@@ -165,7 +166,7 @@ def test_report_sample():
                         course_codes=[k for k in credits if k.startswith("770202")])
     record = calculate_totals(StudentRecord(courses=courses, printed_gpa=2.83,
                                             requirements=[group], confirmed=True))
-    assert (record.gpa, record.completed_hours) == (2.92, 110)
+    assert (record.gpa, record.completed_hours) == (2.89, 110)
     assert record.questions and "2.83" in record.questions[0].text
     entries = {e.course_code: e for e in check_eligibility(record, catalog, timetable)}
     project = entries["7704041121"]
@@ -176,7 +177,8 @@ def test_report_sample():
         assert not entries[code].allowed
 
     empty = Wishes(target_hours=None, earliest_start=None, latest_end=None,
-                   free_days=[], wanted_courses=[], avoided_courses=[])
+                   free_days=[], wanted_courses=[], avoided_courses=[],
+                   avoid_difficult=False)
     request = ScheduleRequest(conditions=empty, preferences=empty, not_understood=[])
     result = build_schedules(request, record, catalog, timetable)
     assert result.schedules

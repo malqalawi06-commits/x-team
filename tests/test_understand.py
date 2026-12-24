@@ -6,7 +6,7 @@ from app.models import ScheduleRequest
 
 EMPTY = {
     "target_hours": None, "earliest_start": None, "latest_end": None,
-    "free_days": [], "wanted_courses": [], "avoided_courses": [],
+    "free_days": [], "wanted_courses": [], "avoided_courses": [], "avoid_difficult": False,
 }
 
 

@@ -146,6 +146,22 @@ def _search_words(question: str) -> list[Source]:
     return [source for rank, source in results if rank >= results[0][0] * 0.8][:3]
 
 
+# English topics, for when Groq cannot be reached. Each points to whole articles.
+_ENGLISH = {
+    3: ["minimum"], 4: ["maximum", "overload", "21 hours", "18 hours"], 5: ["probation"],
+    6: ["prerequisite"], 7: ["corequisite"], 9: ["overlap", "clash", "conflict"],
+    10: ["seat", "full section"], 11: ["difficult", "hard course"], 12: ["repeat", "retake"],
+    13: ["withdraw", "drop a course"], 14: ["incomplete"], 15: ["grade scale", "gpa calculated"],
+    17: ["graduat"], 18: ["advisor"], 20: ["privacy", "my data"],
+}
+
+
+def _search_english(question: str) -> list[Source]:
+    text = question.lower()
+    return [get_article(n) for n, words in _ENGLISH.items()
+            if n in load_guide() and any(w in text for w in words)][:3]
+
+
 class GuideLines(Shape):
     line_ids: list[str]  # such as "12.3": article 12, line 3
 
@@ -174,13 +190,16 @@ def search_guide(question: str) -> list[Source]:
 
     Groq only picks line numbers. The text is copied from the guide here, so a
     made-up quote is impossible. If Groq fails, Arabic questions use the backup
-    search. Other languages raise the error: "no answer" would be untrue.
+    search and English ones a list of topics. If an English question matches no
+    topic, the error is raised: "no answer" would be untrue.
     """
     try:
         picked = _pick_lines(question.strip())
     except (GroqError, RuntimeError, ValidationError):
         if re.search(r"[\u0621-\u064a]", question):
             return _search_words(question)
+        if found := _search_english(question):
+            return found
         raise
     lines = {
         f"{a.number}.{i}": Source(article=a.number, quote=line, page=a.page)

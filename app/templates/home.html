@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+<h1>{{ tr('خطّط لتسجيل موادك دون أخطاء','Plan your course registration without mistakes') }}</h1>
+<p class="lead">{{ tr('ارفع خطتك الدراسية، واعرف المواد التي يمكنك تسجيلها هذا الفصل، ثم احصل على جداول تناسب وقتك وتلتزم بقواعد التسجيل.','Upload your study plan, see which courses you can take this semester, and get schedules that suit your time and follow the registration rules.') }}</p>
+{% if g.user and g.user.role=='admin' %}<a class="btn big" href="{{ url_for('admin.data') }}">{{ tr('إدارة بيانات الفصل','Manage semester data') }}</a>
+{% else %}<a class="btn big" href="{{ url_for('pages.start') }}">{{ tr('متابعة التخطيط','Continue planning') if g.user else tr('ابدأ التخطيط للتسجيل','Start Registration Planning') }}</a>
+{% if not g.user %}<p>{{ tr('لديك حساب؟','Have an account?') }} <a class="link" href="{{ url_for('auth.login') }}">{{ tr('سجّل الدخول','Log in') }}</a></p>{% endif %}{% endif %}
+</section>
+<h2>{{ tr('كيف يعمل','How it works') }}</h2>
+<ol class="how">
+<li><b>{{ tr('ارفع خطتك وراجعها','Upload and check your plan') }}</b><p>{{ tr('نقرأ موادك وعلاماتك ونحسب معدلك، وأنت تصحح وتؤكد.','We read your courses and grades and work out your GPA. You correct and confirm.') }}</p></li>
+<li><b>{{ tr('اعرف ما يمكنك تسجيله','See what you can take') }}</b><p>{{ tr('لكل مادة سبب واضح ونص من دليل التسجيل.','Every course has a clear reason and a quote from the registration guide.') }}</p></li>
+<li><b>{{ tr('اطلب جدولك بكلماتك','Ask for a schedule in your own words') }}</b><p>{{ tr('بالعربية أو الإنجليزية: الساعات، والأوقات، والأيام الفارغة.','In Arabic or English: hours, times and free days.') }}</p></li>
+<li><b>{{ tr('قارن واختر','Compare and choose') }}</b><p>{{ tr('حتى ثلاثة جداول بلا تعارض، ومراجعة نهائية قبل أن تسجل في نظام الجامعة.','Up to three schedules with no conflicts, and a final check before you register in the university system.') }}</p></li>
+</ol>
+<section class="card"><h2>{{ tr('ما ستحتاجه','What you need') }}</h2>
+<ul><li>{{ tr('خطتك الدراسية أو كشف علاماتك، ملف PDF أو صورة واضحة','Your study plan or transcript, as a PDF or a clear image') }}</li><li>{{ tr('رقمك الجامعي لإنشاء حسابك','Your university number, to create an account') }}</li></ul>
+<p class="muted">{{ tr('اسمك ورقمك الجامعي لا يُرسلان إلى أي خدمة ذكاء اصطناعي، ولا يرى خطتك أي طالب آخر.','Your name and university number are never sent to an AI service, and no other student can see your plan.') }}</p></section>
+{% endblock %}

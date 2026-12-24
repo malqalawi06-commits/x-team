@@ -4,9 +4,10 @@ import asyncio
 import io
 import re
 
-from ..files.plan import GRADES
-from ..files.tables import BadFile
-from ..models import Question, StudentRecord, TakenCourse
+from ..i18n import tr
+from ..models import StudentRecord, TakenCourse
+from .plan import GRADES, check_rows_question
+from .tables import BadFile
 
 
 async def recognize(image):
@@ -17,7 +18,9 @@ async def recognize(image):
 
     engine = OcrEngine.try_create_from_language(Language("en-US"))
     if not engine:
-        raise BadFile("ثبّت قارئ النصوص الإنجليزي في ويندوز أو استخدم الإدخال اليدوي")
+        raise BadFile(tr("قراءة الصور غير متاحة على هذا الجهاز. ارفع ملف PDF أو أدخل موادك يدويًا",
+                         "Images cannot be read on this server. Upload a PDF or enter your "
+                         "courses by hand"))
     buf = io.BytesIO()
     image.save(buf, format="PNG")
     stream = InMemoryRandomAccessStream()
@@ -43,7 +46,10 @@ def scan(data, catalog):
 
     with Image.open(io.BytesIO(data), formats=["PNG", "JPEG"]) as im:
         if im.width * im.height > 12_000_000 or not 0.68 < im.width / im.height < 0.74:
-            raise BadFile("الصورة لا تطابق نموذج كشف المواد الطولي")
+            raise BadFile(tr(
+                "شكل هذه الصورة لا يطابق كشف المواد. صوّر الصفحة كاملة، أو أدخل موادك يدويًا",
+                "This image does not look like a transcript page. Capture the whole page, or "
+                "enter your courses by hand"))
         page = im.convert("L").resize((1254, 1764))
     # Only the code, grade and term columns below the header are processed.
 
@@ -66,17 +72,13 @@ def scan(data, catalog):
             words.append((x - shift if x > 190 else x, y, text.upper()))
     years = [y for x, y, text in words if x > 270 and re.fullmatch(r"20\d\d-\d", text)]
     if not years or min(years) > 28:
-        raise BadFile("تعذر تحديد صفوف الكشف. استخدم الإدخال اليدوي.")
+        raise BadFile(tr("لم نتمكن من تمييز صفوف المواد في الصورة. جرّب صورة أوضح أو ملف PDF",
+                         "We could not find the course rows in this image. Try a clearer image "
+                         "or a PDF"))
     lookup = {c.code: c for c in catalog}
     record = StudentRecord(
         courses=[],
-        questions=[
-            Question(
-                id="scan",
-                text="راجع كل صف مقابل الصورة، وأضف أي صف مفقود قبل اعتماد النتائج.",
-                options=["راجعت جميع الصفوف والتقديرات"],
-            )
-        ],
+        questions=[check_rows_question("scan")],
     )
     for center in range(10, max(years) + 18, 35):
         row = [(x, w) for x, y, w in words if abs(center - y) < 15]
@@ -101,7 +103,7 @@ def scan(data, catalog):
         record.courses.append(
             TakenCourse(
                 code=subject.code if subject else "",
-                name=subject.name if subject else "اختر الرمز من الكشف",
+                name=subject.name if subject else "",
                 credits=subject.credits if subject else 0,
                 grade=grade,
                 term=terms.pop() if len(terms) == 1 else None,

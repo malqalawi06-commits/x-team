@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ tr('تفضيلات الجدول','Schedule Preferences') }}{% endblock %}
+{% macro time(name, value) %}<select name="{{ name }}" aria-label="{{ caller() }}"><option value="">—</option>{% if value and value not in times %}<option selected>{{ value }}</option>{% endif %}{% for t in times %}<option {% if t==value %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>{% endmacro %}
+{% macro course(side, kind, codes) %}{% for code in codes %}<label class="check"><input type="checkbox" name="{{ side }}_{{ kind }}" value="{{ code }}" checked> <bdi>{{ names[code] }}</bdi></label>{% endfor %}
+<select name="{{ side }}_{{ kind }}" aria-label="{{ tr('إضافة مادة','Add a course') }}"><option value="">{{ tr('إضافة مادة…','Add a course…') }}</option>{% for c in choices if c.code not in codes %}<option value="{{ c.code }}">{{ c.name }}</option>{% endfor %}</select>{% endmacro %}
+{% block content %}
+<h1>{{ tr('كيف تريد جدولك؟','What should your schedule look like?') }}</h1>
+<form class="card" method="post" data-busy="{{ tr('نقرأ طلبك…','Reading your request…') }}">
+<label>{{ tr('اكتب طلبك بالعربية أو الإنجليزية','Write your request in Arabic or English') }}<textarea dir="auto" name="text" maxlength="1000" required placeholder="{{ tr('بدي أسجل 15 ساعة، وما بدي محاضرات الساعة 8، والخميس فاضي إذا بتقدر','I want 15 credit hours, no 8 AM lectures, and Thursday free if possible') }}">{{ planning.text }}</textarea>
+<small>{{ tr('ما تذكره صراحةً شرط لا يُخالف. أضف «إذا أمكن» لما يمكن التنازل عنه.','What you state plainly is a condition and is never broken. Add “if possible” to anything you can give up.') }}</small></label>
+<button name="action" value="read">{{ tr('اقرأ طلبي','Read my request') }}</button></form>
+<form method="post" id="understood" data-busy="{{ tr('نبني جداولك…','Building your schedules…') }}">
+<h2>{{ tr('هذا ما فهمناه','What we understood') if planning.request else tr('أو حدّد التفاصيل بنفسك','Or set the details yourself') }}</h2>
+{% if planning.request %}<div class="scroll"><table class="summary"><thead><tr><th>{{ tr('الطلب','Request') }}</th><th>{{ tr('كيف نتعامل معه','How we treat it') }}</th></tr></thead><tbody>
+{% for wishes,items in summary %}{% set must=loop.first %}{% for text in items %}<tr><td>{{ text }}</td><td>{% if must %}<span class="tag info">{{ tr('شرط','Condition') }}</span> {% if wishes.target_hours and loop.first %}{{ tr('نقترب منه قدر ما تسمح القواعد، ونخبرك إن لم يكن ممكنًا','we get as close as the rules allow, and tell you if it is not possible') }}{% else %}{{ tr('لا يُخالف أبدًا','never broken') }}{% endif %}{% else %}<span class="tag">{{ tr('تفضيل','Preference') }}</span> {{ tr('نحققه إن أمكن','met when possible') }}{% endif %}</td></tr>{% endfor %}{% endfor %}
+{% if current.raise_gpa %}<tr><td>{{ tr('رفع المعدل','Raise my GPA') }}</td><td><span class="tag">{{ tr('هدف','Aim') }}</span> {{ tr('يؤثر على الجدول الموصى به','shapes the recommended schedule') }}</td></tr>{% endif %}
+{% if not (summary[0][1] or summary[1][1] or questions or current.raise_gpa) %}<tr><td colspan="2">{{ tr('لم نجد أي شرط أو تفضيل في طلبك. حدّدها أدناه أو أعد صياغة الطلب.','We found no condition or preference in your request. Set them below or rephrase it.') }}</td></tr>{% endif %}</tbody></table></div>{% endif %}
+{% if questions or current.not_understood %}<section class="card flagged"><h3>{{ tr('نحتاج توضيحًا','We need to check something') }}</h3>
+{% for q in questions %}<label>{% if q.known %}{{ tr('أي مادة تقصد بـ','Which course do you mean by') }} «{{ q.text }}»؟{% else %}{{ tr('لم نجد في الفهرس مادة باسم','We found no course in the catalog called') }} «{{ q.text }}». {{ tr('اخترها:','Choose it:') }}{% endif %}
+<select name="{{ q.field }}" required><option value="">{{ tr('اختر','Choose') }}</option>{% if q.kind=='avoid' and q.known %}<option value="*">{{ tr('كل ما يلي','All of these') }}</option>{% endif %}{% for c in q.options %}<option value="{{ c.code }}">{{ c.name }} ({{ c.code }})</option>{% endfor %}<option value="-">{{ tr('تجاهل هذا البند','Leave this out') }}</option></select></label>{% endfor %}
+{% if current.not_understood %}<p>{{ tr('هذه الأجزاء لا يمكننا تطبيقها:','We cannot apply these parts:') }}</p><ul>{% for x in current.not_understood %}<li><bdi>{{ x }}</bdi></li>{% endfor %}</ul>
+<label class="check"><input type="checkbox" name="continue" required> {{ tr('عدّلت الجدول أدناه إن لزم، وأكمل بدونها','I adjusted the table below if needed. Continue without them') }}</label>{% endif %}</section>{% endif %}
+{% for n in notes %}<p class="notice">{{ n }}</p>{% endfor %}
+<details class="block" {% if not planning.request %}open{% endif %}><summary>{{ tr('تعديل التفاصيل','Edit the details') }}</summary>
+<div class="scroll"><table class="edit"><thead><tr><th></th><th>{{ tr('شرط لا يُخالف','Condition, never broken') }}</th><th>{{ tr('تفضيل إن أمكن','Preference, if possible') }}</th></tr></thead><tbody>
+<tr><th>{{ tr('عدد الساعات','Credit hours') }}</th>{% for side,w in sides %}<td><input type="number" min="1" max="30" name="{{ side }}_hours" aria-label="{{ tr('عدد الساعات','Credit hours') }}" value="{{ w.target_hours or '' }}"></td>{% endfor %}</tr>
+<tr><th>{{ tr('لا محاضرات قبل','No lectures before') }}</th>{% for side,w in sides %}<td>{% call time(side~'_start',w.earliest_start) %}{{ tr('لا محاضرات قبل','No lectures before') }}{% endcall %}</td>{% endfor %}</tr>
+<tr><th>{{ tr('الانتهاء بحلول','Finish by') }}</th>{% for side,w in sides %}<td>{% call time(side~'_end',w.latest_end) %}{{ tr('الانتهاء بحلول','Finish by') }}{% endcall %}</td>{% endfor %}</tr>
+<tr><th>{{ tr('أيام فارغة','Free days') }}</th>{% for side,w in sides %}<td>{% for d in days %}<label class="check inline"><input type="checkbox" name="{{ side }}_day" value="{{ d.value }}" {% if d in w.free_days %}checked{% endif %}> {{ day_name(d) }}</label>{% endfor %}</td>{% endfor %}</tr>
+<tr><th>{{ tr('تجنب المواد الصعبة','Avoid difficult courses') }}<small>{{ tr('صعوبة 4 أو 5','Difficulty 4 or 5') }}</small></th>{% for side,w in sides %}<td><label class="check"><input type="checkbox" name="{{ side }}_easy" value="1" {% if w.avoid_difficult %}checked{% endif %}> {{ tr('نعم','Yes') }}</label></td>{% endfor %}</tr>
+<tr><th>{{ tr('مواد أريدها','Courses I want') }}</th>{% for side,w in sides %}<td>{{ course(side,'take',resolved[side].wanted_courses) }}</td>{% endfor %}</tr>
+<tr><th>{{ tr('مواد لا أريدها','Courses I do not want') }}</th>{% for side,w in sides %}<td>{{ course(side,'avoid',resolved[side].avoided_courses) }}</td>{% endfor %}</tr>
+</tbody></table></div>
+<label class="check"><input type="checkbox" name="raise_gpa" value="1" {% if current.raise_gpa %}checked{% endif %}> {{ tr('هدفي هذا الفصل رفع معدلي','My aim this semester is to raise my GPA') }}</label>
+<button name="action" value="save" class="second" formnovalidate>{{ tr('حفظ التعديلات','Save changes') }}</button></details>
+<div class="actions"><button name="action" value="generate">{{ tr('إنشاء جداولي','Generate My Schedules') }}</button></div></form>
+{% endblock %}

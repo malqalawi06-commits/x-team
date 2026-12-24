@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}{{ tr('تعذر فتح الصفحة','Page unavailable') }}{% endblock %}
+{% block content %}<section class="card narrow"><h1>{{ message }}</h1><a class="btn" href="/">{{ tr('العودة إلى الرئيسية','Back to home') }}</a></section>{% endblock %}

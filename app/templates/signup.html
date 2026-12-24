@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ tr('إنشاء حساب','Create account') }}{% endblock %}
+{% block content %}
+<form method="post" class="card narrow"><h1>{{ tr('أنشئ حسابك','Create your account') }}</h1>
+<label>{{ tr('الرقم الجامعي','University number') }}<input name="number" dir="ltr" autocomplete="username" required maxlength="20" value="{{ number }}"><small>{{ tr('كما هو مطبوع على خطتك الدراسية','As printed on your study plan') }}</small></label>
+<label>{{ tr('الاسم الكامل','Full name') }}<input name="name" dir="auto" autocomplete="name" required maxlength="80" value="{{ name }}"><small>{{ tr('نستخدمه لإخفاء اسمك من أي نص يُعالج آليًا','Used to hide your name from any text that AI processes') }}</small></label>
+<label>{{ tr('كلمة المرور','Password') }}<input name="password" dir="ltr" type="password" autocomplete="new-password" minlength="8" required><small>{{ tr('8 أحرف على الأقل. لا تستخدم كلمة مرور الجامعة','At least 8 characters. Do not reuse your university password') }}</small></label>
+<label>{{ tr('أعد كتابة كلمة المرور','Repeat the password') }}<input name="again" dir="ltr" type="password" autocomplete="new-password" minlength="8" required></label>
+<button>{{ tr('إنشاء الحساب والمتابعة','Create account and continue') }}</button>
+<p>{{ tr('لديك حساب؟','Have an account?') }} <a class="link" href="{{ url_for('auth.login') }}">{{ tr('سجّل الدخول','Log in') }}</a></p></form>
+{% endblock %}

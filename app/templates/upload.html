@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ tr('رفع السجل الأكاديمي','Upload Academic Record') }}{% endblock %}
+{% block content %}
+<h1>{{ tr('ارفع خطتك الدراسية','Upload your study plan') }}</h1>
+{% if not catalog %}<section class="card empty"><h2>{{ tr('بيانات هذا الفصل لم تُنشر بعد','This semester is not published yet') }}</h2><p>{{ tr('ستتمكن من رفع خطتك عندما تنشر دائرة التسجيل فهرس المواد. جرّب لاحقًا.','You can upload your plan once the registration office publishes the course catalog. Try again later.') }}</p></section>
+{% else %}
+<p class="lead">{{ tr('نقرأ منها المواد والعلامات والساعات، ثم تراجعها أنت قبل أن نستخدمها.','We read the courses, grades and hours from it. You check them before anything is used.') }}</p>
+{% if record %}<p class="notice">{{ tr('لديك سجل محفوظ. رفع ملف جديد يستبدله ويلغي الجدول الذي اخترته.','You already have a saved record. A new file replaces it and clears the schedule you chose.') }} <a class="link" href="{{ url_for('record.review') }}">{{ tr('راجع السجل الحالي','Review the current record') }}</a></p>{% endif %}
+<form class="card" method="post" enctype="multipart/form-data" data-busy="{{ tr('نقرأ خطتك، قد يستغرق ذلك بضع ثوانٍ…','Reading your plan. This can take a few seconds…') }}">
+<label class="drop">{{ tr('ملف الخطة أو كشف العلامات','Study plan or transcript file') }}<span class="file"><input type="file" name="plan" accept=".pdf,.aspx,.jpg,.jpeg,.png" required><span class="btn second">{{ tr('اختر ملفًا','Choose a file') }}</span> <bdi data-file>{{ tr('لم تختر ملفًا بعد','No file chosen yet') }}</bdi></span><small>{{ tr('PDF أو PNG أو JPG، حتى 10 ميغابايت','PDF, PNG or JPG, up to 10 MB') }}</small></label>
+<button>{{ tr('قراءة الخطة','Read my plan') }}</button></form>
+<p class="muted">{{ tr('يُقرأ الملف على خادم هذا الموقع نفسه، ولا يُرسل إلى أي خدمة ذكاء اصطناعي.','The file is read on this server and never sent to an AI service.') }}</p>
+{% if not record %}<form method="post" action="{{ url_for('record.manual') }}"><p>{{ tr('لا يوجد لديك ملف؟','No file?') }} <button class="link">{{ tr('أدخل موادك يدويًا','Enter your courses by hand') }}</button></p></form>{% endif %}
+{% endif %}{% endblock %}

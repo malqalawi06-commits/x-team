@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_parts.html" import source, sections_table, calendar %}
+{% block title %}{{ tr('الجداول المقترحة','Generated Schedules') }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block content %}
+<h1>{{ tr('جداولك المقترحة','Your suggested schedules') }}</h1>
+<p>{{ tr('الشروط:','Conditions:') }} {% for c in conditions %}<span class="tag info">{{ c }}</span> {% else %}{{ tr('لا يوجد','none') }}{% endfor %} {{ tr('التفضيلات:','Preferences:') }} {% for c in preferences %}<span class="tag">{{ c }}</span> {% endfor %}{% if raise_gpa %}<span class="tag">{{ tr('رفع المعدل','Raise my GPA') }}</span> {% elif not preferences %}{{ tr('لا يوجد','none') }}{% endif %} <a class="link" href="{{ url_for('planning.preferences') }}">{{ tr('تعديل الطلب','Change the request') }}</a></p>
+{% if result.message %}<p class="notice {{ 'bad' if not result.schedules }}">{{ result.message }}</p>{% endif %}
+{% if not result.schedules %}<section class="card empty"><h2>{{ tr('ما الذي يمكنك فعله','What you can do') }}</h2>
+{% if result.suggestions %}<ul>{% for s in result.suggestions %}<li>{{ s }}</li>{% endfor %}</ul>{% else %}<p>{{ tr('التخلي عن شرط واحد لا يكفي. خفّف أكثر من شرط، أو راجع المواد المتاحة لك، أو تواصل مع مرشدك الأكاديمي.','Dropping one condition is not enough. Relax more than one, check your available courses, or contact your academic advisor.') }}</p>{% endif %}
+<a class="btn" href="{{ url_for('planning.preferences') }}">{{ tr('تعديل الطلب','Change the request') }}</a></section>{% endif %}
+{% if options %}
+{% if options|length>1 %}<div class="scroll"><table class="compare"><caption>{{ tr('مقارنة سريعة','Quick comparison') }}</caption><thead><tr><th></th>{% for p in options %}<th><a class="link" href="#option{{ loop.index }}">{{ tr('الخيار','Option') }} {{ loop.index }}</a>{% if loop.first and advice %} <span class="tag pick">{{ tr('موصى به','Recommended') }}</span>{% endif %}</th>{% endfor %}</tr></thead><tbody>
+<tr><th>{{ tr('الساعات','Hours') }}</th>{% for p in options %}<td>{{ p.total_hours }}</td>{% endfor %}</tr>
+<tr><th>{{ tr('أيام الدوام','Days on campus') }}</th>{% for p in options %}<td>{{ facts(p.sections).days }}</td>{% endfor %}</tr>
+<tr><th>{{ tr('أول محاضرة','First lecture') }}</th>{% for p in options %}{% set f=facts(p.sections) %}<td>{{ clock(f.start) if f.start is not none else '—' }}</td>{% endfor %}</tr>
+<tr><th>{{ tr('آخر محاضرة تنتهي','Last lecture ends') }}</th>{% for p in options %}{% set f=facts(p.sections) %}<td>{{ clock(f.end) if f.end is not none else '—' }}</td>{% endfor %}</tr>
+<tr><th>{{ tr('مواد صعبة','Difficult courses') }}</th>{% for p in options %}<td>{{ p.difficult_courses }}</td>{% endfor %}</tr>
+<tr><th>{{ tr('تفضيلات محققة','Preferences met') }}</th>{% for p in options %}<td>{{ p.met_preferences|length }} {{ tr('من','of') }} {{ p.met_preferences|length+p.unmet_preferences|length }}</td>{% endfor %}</tr>
+<tr><th>{{ tr('مشروط بنجاحك في مادة','Depends on passing a course') }}</th>{% for p in options %}<td>{{ tr('نعم','Yes') if p.conditional_on else tr('لا','No') }}</td>{% endfor %}</tr></tbody></table></div>{% endif %}
+<div class="options">
+{% for p in options %}{% set pick=loop.first and advice %}{% set outside=loop.first and extra %}<article class="card option {{ 'pick' if pick }}" id="option{{ loop.index }}">
+<header><h2>{{ tr('الخيار','Option') }} {{ loop.index }} · {{ hours_text(p.total_hours) }}{% if pick %} <span class="tag pick">{{ tr('موصى به','Recommended') }}</span>{% endif %}</h2>
+<form method="post"><input type="hidden" name="schedule" value="{{ key(p) }}"><button>{{ tr('الخطة المعتمدة، تابع','Adopted, continue') if is_chosen(p) else tr('اعتماد هذه الخطة','Adopt this plan') }}</button></form></header>
+{{ sections_table(p.sections) }}{{ calendar(week(p.sections),p.sections) }}
+<div class="notes">
+{% if pick %}<h3>{{ tr('لماذا نوصي به','Why we recommend it') }}</h3><ul class="ticks">{% for r in advice %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+{% if outside and p.unmet_preferences %}<h3>{{ tr('يختلف عن طلبك','Where it differs from your request') }}</h3><ul class="ticks">{% for x in p.unmet_preferences %}<li class="no">{{ x }}</li>{% endfor %}</ul>
+{% elif not outside %}<h3>{{ tr('طلبك','Your request') }}</h3><ul class="ticks">{% for x in p.met_conditions+p.met_preferences %}<li>{{ x }}</li>{% endfor %}{% for x in p.unmet_preferences %}<li class="no">{{ x }}</li>{% endfor %}{% if not (p.met_conditions or p.met_preferences or p.unmet_preferences) %}<li class="none">{{ tr('لم تضع شروطًا أو تفضيلات','You set no conditions or preferences') }}</li>{% endif %}</ul>{% endif %}
+{% if p.needs_advisor_approval or p.conditional_on %}<h3>{{ tr('انتبه','Take note') }}</h3><ul>{% if p.needs_advisor_approval %}<li>{{ tr('يحتاج موافقة المرشد الأكاديمي، ولم تُمنح بعد.','It needs your academic advisor\'s approval, which has not been given.') }}</li>{% endif %}{% for c in p.conditional_on %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+<h3>{{ tr('سبب اختيار المواد','Why these courses') }}</h3><ul>{% for r in p.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+<details><summary>{{ tr('النصوص المعتمدة من دليل التسجيل','The registration guide articles used') }}</summary>{% for s in p.sources %}<p><b>{{ tr('المادة','Article') }} {{ s.article }}</b></p><blockquote lang="ar" dir="rtl">{{ s.quote }}</blockquote>{% endfor %}</details>
+</div></article>{% endfor %}</div>{% endif %}{% endblock %}
