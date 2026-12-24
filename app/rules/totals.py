@@ -32,13 +32,28 @@ def calculate_totals(record: StudentRecord) -> StudentRecord:
         Decimal("0.01"), rounding=ROUND_HALF_UP)) if hours else None
     record.on_probation = bool(hours and points < 20 * hours)
 
-    previous = {q.id: q for q in record.questions}
-    record.questions = [q for q in record.questions if q.id != "rules-gpa"]
+    discrepancies = []
     if record.printed_gpa is not None and record.gpa != record.printed_gpa:
         message = f"المعدل المطبوع {record.printed_gpa} والمحسوب {record.gpa} وفق المادة 15. "
         if any(g == "A+" for g, _ in rows):
             message += "اعتُبر A+ مؤقتًا 4 لغيابه عن السلم. "
-        question = Question(id="rules-gpa", text=message + "هل تؤكد العلامات وسلم التقديرات؟")
+        discrepancies.append(Question(
+            id="rules-gpa", text=message + "هل تؤكد العلامات وسلم التقديرات؟",
+        ))
+    if record.printed_hours is not None and record.printed_hours != record.completed_hours:
+        discrepancies.append(Question(
+            id="rules-hours",
+            text=(
+                f"الساعات المنجزة المطبوعة {record.printed_hours}، "
+                f"والمحسوبة {record.completed_hours}. "
+                "هل تؤكد عدد الساعات المنجزة في الخطة؟"
+            ),
+        ))
+
+    totals_question_ids = {"rules-gpa", "rules-hours"}
+    previous = {q.id: q for q in record.questions if q.id in totals_question_ids}
+    record.questions = [q for q in record.questions if q.id not in totals_question_ids]
+    for question in discrepancies:
         old = previous.get(question.id)
         record.questions.append(old if old and old.text == question.text else question)
     return record

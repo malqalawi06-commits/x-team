@@ -28,26 +28,28 @@ def test_individual_rules(rule):
     record, catalog, timetable = sample(7)
     sections = timetable[:4]
     if rule == "R1":
-        sections.pop()
-    elif rule == "R2":
-        sections = timetable
-    elif rule == "R3":
         catalog[0].min_completed_hours = 80
         record.completed_hours = 79
-    elif rule == "R4":
+    elif rule == "R2":
         catalog[0].corequisites = ["5"]
-    elif rule == "R5":
-        sections[0] = sections[0].model_copy(update={"section_id": "fake"})
-    elif rule == "R6":
+    elif rule == "R3":
         sections[0].meetings = [meeting(510)]
         sections[1].meetings = [meeting(569)]
-    elif rule == "R7":
+    elif rule == "R4":
+        sections.pop()
+    elif rule == "R5":
         sections[0].seats = 0
-    elif rule == "R8":
-        for c in catalog[:3]:
-            c.difficulty = 4
-    elif rule == "R9":
+    elif rule == "R6":
+        sections[0] = sections[0].model_copy(update={"section_id": "fake"})
+    elif rule == "R7":
         record.courses = [taken("0", "C")]
+    elif rule == "R8":
+        second_section = timetable[0].model_copy(update={"section_id": "2"})
+        timetable.append(second_section)
+        sections[-1] = second_section
+    elif rule == "R9":
+        for course in catalog[:3]:
+            course.difficulty = 4
     violations = check_schedule(sections, record, catalog, timetable)
     assert [v.rule for v in violations] == [rule]
     assert violations[0].source.quote and violations[0].message
@@ -62,7 +64,7 @@ def test_all_errors_and_approval():
     c[0].prerequisites = ["X"]
     c[0].corequisites = ["Y"]
     t[0].seats = 0
-    assert {v.rule for v in check_schedule([t[0], t[0]], r, c, t)} == {"R1","R3","R4","R7"}
+    assert {v.rule for v in check_schedule([t[0], t[0]], r, c, t)} == {"R1", "R2", "R4", "R5", "R8"}
 
 
 def test_touching_timeless_and_conditional():
@@ -116,13 +118,49 @@ def test_partial_load_and_absolute_limit():
     assert "13" in result.message and "15" in result.message
     r, c, t = sample(8)
     r.gpa = 4
-    assert [e.rule for e in check_schedule(t, r, c, t, True)] == ["R2"]
+    assert [e.rule for e in check_schedule(t, r, c, t, True)] == ["R4"]
 
 
 def test_graduation_exception_needs_evidence():
     r, c, t = sample(2)
     r.completed_hours = 126
-    assert check_schedule(t, r, c, t)[0].rule == "R1"
+    assert check_schedule(t, r, c, t)[0].rule == "R4"
     r.requirements = [Requirement(name="remaining", required_hours=6,
                                   printed_hours=0, course_codes=["0", "1"])]
     assert not check_schedule(t, r, c, t)
+
+
+@pytest.mark.parametrize("printed_hours", [0, 6])
+def test_printed_hours_discrepancy(printed_hours):
+    record = StudentRecord(courses=[taken("x", "B")], printed_hours=printed_hours)
+    calculate_totals(record)
+    assert record.completed_hours == 3
+    assert record.printed_hours == printed_hours
+    assert [q.id for q in record.questions] == ["rules-hours"]
+    question = record.questions[0]
+    assert f"المطبوعة {printed_hours}" in question.text
+    assert "المحسوبة 3" in question.text
+
+    question.answer = "تم التحقق"
+    calculate_totals(record)
+    assert record.questions == [question]
+    assert record.questions[0].answer == "تم التحقق"
+
+    record.courses.append(taken("y", "B"))
+    calculate_totals(record)
+    if printed_hours == 6:
+        assert record.questions == []
+    else:
+        assert record.questions[0].answer is None
+        assert "المحسوبة 6" in record.questions[0].text
+
+
+@pytest.mark.parametrize("printed_hours", [None, 3, 6])
+def test_printed_gpa_and_hours_are_reviewed_independently(printed_hours):
+    record = StudentRecord(
+        courses=[taken("x", "B")], printed_gpa=2.5, printed_hours=printed_hours,
+    )
+    calculate_totals(record)
+    assert [q.id for q in record.questions] == (
+        ["rules-gpa", "rules-hours"] if printed_hours == 6 else ["rules-gpa"]
+    )

@@ -9,25 +9,25 @@ app.ai.guide.get_article. It does not send student data to a model.
 
 ## Backend decisions
 
-The brief names R1–R9 without assigning numbers. This branch uses the following
-mapping for regular semesters.
+The rule IDs follow the requirements sheet for regular semesters.
 
 | ID | Check | Guide article |
 |---|---|---|
-| R1 | 12-hour minimum and documented graduation exception | 3, 17 |
-| R2 | Maximum 18, or 21 with approval and GPA ≥ 3. Probation caps at 12 | 4, 5 |
-| R3 | Prerequisites and minimum completed hours | 6 |
-| R4 | Concurrent courses unless already passed | 7 |
-| R5 | Catalog and offered section including matching credits | 8 |
-| R6 | Same-day overlap, excluding touching endpoints | 9 |
-| R7 | Section capacity and duplicate registrations | 10 |
-| R8 | At most two difficult courses, one on probation | 11 |
-| R9 | Repeat restrictions and courses already covered by the plan | 12, 17 |
+| R1 | Prerequisites and minimum completed hours required by a course | 6 |
+| R2 | Concurrent courses unless already passed | 7 |
+| R3 | Same-day overlap, excluding touching endpoints | 9 |
+| R4 | 12-hour minimum with a documented graduation exception. Maximum 18, or 21 with approval and GPA ≥ 3. Probation caps at 12 | 3, 4, 5, 17 |
+| R5 | Section capacity | 10 |
+| R6 | Catalog and offered section including matching credits | 8 |
+| R7 | Repeat restrictions and courses already covered by the plan | 12, 17 |
+| R8 | One section per course | 10 |
+| R9 | At most two difficult courses, one on probation | 11 |
 
 The latest final grade per code determines GPA and earned hours. Terms use
 sortable year-term labels, with input order as the fallback. A+ is provisionally
-worth 4.0 pending clarification. A mismatch prompts review without replacing
-the printed GPA. A prerequisite in progress makes a proposal conditional.
+worth 4.0 pending clarification. Differences in printed GPA or earned hours prompt separate review
+questions. The original printed values are preserved. A prerequisite in progress
+makes a proposal conditional.
 Eligibility propagates blocked or conditional corequisites until stable.
 Name matches under other codes are warnings only.
 

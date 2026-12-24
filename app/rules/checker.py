@@ -60,37 +60,37 @@ def check_schedule(
                   and all(sum(s.credits for s in sections if s.course_code in g.course_codes)
                           >= g.required_hours - g.printed_hours for g in record.requirements))
     if hours < 12 and not graduating:
-        reject("R1", 3, "الحد الأدنى 12 ساعة")
+        reject("R4", 3, "الحد الأدنى 12 ساعة")
     limit = 12 if warning else 21 if advisor_approved and (record.gpa or 0) >= 3 else 18
     if hours > limit:
-        reject("R2", 5 if warning else 4, f"تجاوزت الحد الأعلى المسموح وهو {limit} ساعة")
+        reject("R4", 5 if warning else 4, f"تجاوزت الحد الأعلى المسموح وهو {limit} ساعة")
     for code in sorted(codes):
         c = courses.get(code)
         if not c:
-            reject("R5", 8, "المادة غير معروفة في الكتالوج", code)
+            reject("R6", 8, "المادة غير معروفة في الكتالوج", code)
             continue
         for reason in missing(c, record, passed, active):
-            reject("R3", 6, reason, code)
+            reject("R1", 6, reason, code)
         for other in sorted(set(c.corequisites) - passed - codes):
-            reject("R4", 7, f"يلزم تسجيل المتزامن {other}", code, other)
+            reject("R2", 7, f"يلزم تسجيل المتزامن {other}", code, other)
         if code in blocked or code in active:
-            reject("R9", 12 if code in passed else 17, "المادة مجتازة أو قيد الدراسة أو المتطلب مكتمل", code)
+            reject("R7", 12 if code in passed else 17, "المادة مجتازة أو قيد الدراسة أو المتطلب مكتمل", code)
     seen = set()
     for section in sections:
         code = section.course_code
         if section not in timetable or (code in courses and section.credits != courses[code].credits):
-            reject("R5", 8, "الشعبة غير مطروحة بهذه البيانات", code)
+            reject("R6", 8, "الشعبة غير مطروحة بهذه البيانات", code)
         if section.seats is not None and section.seats <= 0:
-            reject("R7", 10, "الشعبة ممتلئة", code)
+            reject("R5", 10, "الشعبة ممتلئة", code)
         if code in seen:
-            reject("R7", 10, "تكرار شعبة لنفس المادة", code)
+            reject("R8", 10, "تكرار شعبة لنفس المادة", code)
         seen.add(code)
     for a, b in combinations(sections, 2):
         if overlap(a, b):
-            reject("R6", 9, "تعارض مواعيد الشعب", a.course_code, b.course_code)
+            reject("R3", 9, "تعارض مواعيد الشعب", a.course_code, b.course_code)
     hard = sorted(code for code in codes if code in courses and courses[code].difficulty >= 4)
     if len(hard) > (1 if warning else 2):
-        reject("R8", 11, "تجاوز عدد المواد الصعبة المسموح", *hard)
+        reject("R9", 11, "تجاوز عدد المواد الصعبة المسموح", *hard)
     return sorted(errors, key=lambda e: e.rule)
 
 
