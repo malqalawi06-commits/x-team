@@ -1,4 +1,5 @@
 import sqlite3
+from uuid import uuid4
 
 from flask import current_app, g
 from pydantic import TypeAdapter
@@ -48,6 +49,28 @@ def _allow_advisors(db, schema):
         COMMIT;
         PRAGMA foreign_keys = ON;
     """)
+
+
+def identity_user(issuer, subject):
+    return get_db().execute(
+        "SELECT u.* FROM users u JOIN identities i ON u.id = i.user_id "
+        "WHERE i.issuer = ? AND i.subject = ?", (issuer, subject)
+    ).fetchone()
+
+
+def provision_student(issuer, subject):
+    # Serialize simultaneous first callbacks. Never match on profile or university data.
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        existing = identity_user(issuer, subject)
+        if existing:
+            return existing
+        # Legacy schema requires a unique number and password. Neither is a credential.
+        row = db.execute("INSERT INTO users(number, name, role, password_hash) "
+                         "VALUES (?, 'Student', 'student', '')", ("oidc:" + uuid4().hex,))
+        db.execute("INSERT INTO identities(issuer, subject, user_id) VALUES (?, ?, ?)",
+                   (issuer, subject, row.lastrowid))
+        return identity_user(issuer, subject)
 
 
 def _load_upload(kind: str) -> str:

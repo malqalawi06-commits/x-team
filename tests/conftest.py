@@ -17,6 +17,7 @@ def quick_passwords(monkeypatch):
 def app(tmp_path):
     return create_app({
         "TESTING": True,
+        "AUTH_MODE": "local",
         "SECRET_KEY": "test",
         "DATABASE": str(tmp_path / "test.db"),
         "GROQ_API_KEY": "",  # tests never call Groq by accident

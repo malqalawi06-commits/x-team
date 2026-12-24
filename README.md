@@ -10,9 +10,61 @@ helps with planning. It never registers anyone.
 
 1. `py -3.12 -m venv .venv` then `.venv\Scripts\activate`
 2. `pip install -r requirements.txt`
-3. `copy .env.example .env`, then put a Groq key in `.env`. Without a key a simpler built-in reader is used.
-4. `flask add-user admin "Admin" --role admin` and `flask add-user advisor1 "Advisor" --role advisor` (each asks for a password)
-5. `flask run`, then open http://127.0.0.1:5000
+3. Copy `.env.example` to `.env` in this checkout only. Keep it out of Git. Leave Groq settings empty for offline use.
+4. Configure Auth0 below, then run `python -m flask run` and open http://127.0.0.1:5000/login.
+
+## Auth0 Universal Login
+
+Create a **Regular Web Application** with the authorization code grant and token
+endpoint authentication set to **Post**. Enable Universal Login and a database
+connection with email/password sign-up. Enable the verification link and password
+reset email templates and configure a mail provider for delivery.
+
+For local development set `APP_ENV=development`, `AUTH_MODE=auth0` and
+`APP_BASE_URL=http://127.0.0.1:5000`. Set `AUTH0_DOMAIN` to the tenant hostname
+without scheme or slash, `AUTH0_CLIENT_ID` and `AUTH0_CLIENT_SECRET` from the
+application, and `AUTH0_CONNECTION` to the exact database connection name
+(default `Username-Password-Authentication`). Never paste secrets into source or logs.
+
+| Application setting | Local value |
+| --- | --- |
+| Allowed Callback URLs | `http://127.0.0.1:5000/callback` |
+| Allowed Logout URLs | `http://127.0.0.1:5000/` |
+| Application Login URI (if configured) | `http://127.0.0.1:5000/authorize` |
+
+In production use `APP_ENV=production`, HTTPS and the real origin for both
+`APP_BASE_URL` and the Auth0 allowlists. Keep the trailing slash on the logout URL.
+Protect and persist `instance/secret_key` and the SQLite database. Production uses
+Secure, HttpOnly, SameSite=Lax cookies. Limit reset requests at the reverse proxy.
+Missing configuration never enables local passwords.
+
+### Test the flow
+
+1. Choose **إنشاء حساب** on the login page with a test inbox. Before verification,
+   check that the callback denies access and `/record/upload` redirects to login.
+2. Open the verification link, return to **تسجيل الدخول**, then check that the new
+   account can access its own record and gets 403 on `/admin/data`.
+3. Log out and check both the local and hosted sessions. Choose **نسيت كلمة المرور؟**
+   with registered and unused addresses. Both show the same message. Follow the
+   [Auth0 reset link](https://auth0.com/docs/authenticate/database-connections/password-change)
+   in the test inbox and sign in with the new password.
+4. Repeat with another account to check plan isolation. Automated tests mock the
+   identity responses and email requests. They do not establish email delivery.
+
+### Administrator operations
+
+Use a trusted server shell. Verify the person's identity independently and obtain
+the exact Auth0 user ID (the `sub` claim) from the configured tenant. To keep an
+existing account, run `flask bind-identity "<sub>" "<existing-number>"` **before**
+the first verified login. Existing bindings cannot be overwritten. If both accounts
+already exist, stop and review them manually. No data is merged.
+After the first verified login of a new account, an operator can run
+`flask set-role "<sub>" admin` or select `advisor` or `student` instead.
+Roles are read from SQLite on each request.
+
+For isolated password-based development only, set both `APP_ENV=development` and
+`AUTH_MODE=local` in a separate checkout with a disposable database. Use
+`flask add-user admin "Admin" --role admin` there. Never reuse production data.
 
 ## First use
 

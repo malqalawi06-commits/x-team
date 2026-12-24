@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ tr('استعادة كلمة المرور','Reset password') }}{% endblock %}
+{% block content %}
+<form method="post" class="card narrow">
+<h1>{{ tr('استعادة كلمة المرور','Reset password') }}</h1>
+<input type="hidden" name="nonce" value="{{ nonce }}">
+<label>{{ tr('البريد الإلكتروني','Email') }}
+<input type="email" name="email" dir="ltr" autocomplete="email" maxlength="254" required></label>
+<button>{{ tr('إرسال رابط الاستعادة','Send reset link') }}</button>
+</form>
+{% endblock %}

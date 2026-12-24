@@ -6,6 +6,13 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS identities (
+    issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
+    PRIMARY KEY (issuer, subject)
+);
+
 -- One row per uploaded file. The newest of each kind is the current one.
 -- body is a JSON list of Course or Section (see models.py).
 CREATE TABLE IF NOT EXISTS uploads (
