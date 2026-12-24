@@ -5,7 +5,7 @@
 <details><summary>إعادة المواد وفق المادة 12 من دليل المسابقة</summary><p>{{ repeat.quote }}</p></details>
 <p>راجع كل محاولة ودرجتها قبل التأكيد. أجب عن أسئلة القارئ أولًا، ثم احفظ لفتح الصفوف المصححة للتعديل. احذف أي صف لا ينتمي إلى خطتك.</p>
 <form class="panel row" method="post" enctype="multipart/form-data">
-<label>ملف الخطة <input type="file" name="plan" accept=".pdf,.jpg,.jpeg,.png" required></label>
+<label>ملف الخطة <input type="file" name="plan" accept=".pdf,.aspx,.jpg,.jpeg,.png" required></label>
 <button>{{ 'استبدال الخطة' if record else 'قراءة الخطة' }}</button></form>
 {% if record %}
 {% if g.totals_pending %}<p class="notice">حساب المعدل والساعات غير متاح حاليًا. يمكنك مراجعة المواد وحفظ الإجابات.</p>{% endif %}
