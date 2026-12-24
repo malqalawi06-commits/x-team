@@ -2,42 +2,25 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from ..models import CourseStatus, Question, StudentRecord
 
-# Hundredths of a point, using the Hashemite University scale.
-POINTS = {
-    "A+": 400, "A": 375, "A-": 350, "B+": 325, "B": 300, "B-": 275,
-    "C+": 250, "C": 225, "C-": 200, "D+": 175, "D": 150, "F": 0,
-}
-ARABIC_GRADES = str.maketrans({"أ": "A", "ا": "A", "ب": "B", "ج": "C", "د": "D", "ه": "F", "ـ": None})
+# Tenths of a point, article 15. A+ is provisional for imported plans.
+POINTS = {"A+": 40, "A": 40, "A-": 37, "B+": 33, "B": 30, "B-": 27,
+          "C+": 23, "C": 20, "C-": 17, "D+": 13, "D": 10, "F": 0}
 
 
 def outcomes(record):
-    """Keep the best graded attempt, honoring a current pass-only or exempt result."""
+    """Latest final grade per code. Preserve plan order when terms are missing."""
     latest = {}
-    best = {}
     for row in record.courses:
-        grade = (row.grade or "").strip().upper().translate(ARABIC_GRADES).strip()
-        if grade.startswith(("+", "-")):
-            grade = grade[1:] + grade[0]
+        grade = (row.grade or "").strip().upper()
         if row.status == CourseStatus.EXEMPT:
             grade = "P"
         elif row.status != CourseStatus.COMPLETED or (grade != "P" and grade not in POINTS):
             continue
         old = latest.get(row.code)
-        if not old or not old[0] or not row.term or row.term >= old[0]:
-            latest[row.code] = row.term, grade, row.credits
-        if grade in POINTS:
-            previous_best = best.get(row.code)
-            if previous_best is None or POINTS[grade] > POINTS[previous_best[0]]:
-                best[row.code] = grade, row.credits
-
-    selected = {}
-    for code, (_, grade, credits) in latest.items():
-        # Keep the latest attempt on ties, including its recorded credits.
-        if grade == "P" or POINTS[grade] == POINTS[best[code][0]]:
-            selected[code] = grade, credits
-        else:
-            selected[code] = best[code]
-    return selected
+        if old and old[0] and row.term and row.term < old[0]:
+            continue
+        latest[row.code] = row.term, grade, row.credits
+    return {code: (grade, hours) for code, (_, grade, hours) in latest.items()}
 
 
 def calculate_totals(record: StudentRecord) -> StudentRecord:
@@ -45,13 +28,15 @@ def calculate_totals(record: StudentRecord) -> StudentRecord:
     record.completed_hours = sum(h for g, h in rows if g != "F")
     hours = sum(h for g, h in rows if g in POINTS)
     points = sum(POINTS[g] * h for g, h in rows if g in POINTS)
-    record.gpa = float((Decimal(points) / (100 * hours)).quantize(
+    record.gpa = float((Decimal(points) / (10 * hours)).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP)) if hours else None
-    record.on_probation = bool(hours and points < 2 * 100 * hours)
+    record.on_probation = bool(hours and points < 20 * hours)
 
     discrepancies = []
     if record.printed_gpa is not None and record.gpa != record.printed_gpa:
         message = f"المعدل المطبوع {record.printed_gpa} والمحسوب {record.gpa} وفق المادة 15. "
+        if any(g == "A+" for g, _ in rows):
+            message += "اعتُبر A+ مؤقتًا 4 لغيابه عن السلم. "
         discrepancies.append(Question(
             id="rules-gpa", text=message + "هل تؤكد العلامات وسلم التقديرات؟",
         ))

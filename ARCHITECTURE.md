@@ -23,12 +23,11 @@ The rule IDs follow the requirements sheet for regular semesters.
 | R8 | One section per course | 10 |
 | R9 | At most two difficult courses, one on probation | 11 |
 
-The project uses the Hashemite University grade scale (article 16 of its
-bachelor regulations). A repeated course uses the highest numeric grade and
-counts earned hours once. The project allows retakes through C inclusive.
-Differences in printed GPA or earned hours prompt separate review questions.
-The original printed values are preserved. A prerequisite in progress makes
-a proposal conditional.
+The latest final grade per code determines GPA and earned hours. Terms use
+sortable year-term labels, with input order as the fallback. A+ is provisionally
+worth 4.0 pending clarification. Differences in printed GPA or earned hours prompt separate review
+questions. The original printed values are preserved. A prerequisite in progress
+makes a proposal conditional.
 Eligibility propagates blocked or conditional corequisites until stable.
 Name matches under other codes are warnings only.
 

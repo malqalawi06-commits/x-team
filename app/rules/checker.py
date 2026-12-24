@@ -18,8 +18,7 @@ def history(record):
     grades = outcomes(record)
     passed = {code for code, (grade, _) in grades.items() if grade != "F"}
     active = {row.code for row in record.courses if row.status == CourseStatus.IN_PROGRESS}
-    blocked = {code for code in passed
-               if grades[code][0] == "P" or POINTS[grades[code][0]] > POINTS["C"]}
+    blocked = {code for code in passed if POINTS.get(grades[code][0], 40) >= 20}
     for group in record.requirements:
         credits = sum(grades[c][1] for c in passed.intersection(group.course_codes))
         # Printed totals can include ongoing courses. Remove their hours
