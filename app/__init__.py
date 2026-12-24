@@ -18,7 +18,7 @@ def _secret_key(folder: Path) -> str:
 
 
 def create_app(config: dict | None = None) -> Flask:
-    load_dotenv()
+    load_dotenv(override=True)  # .env wins over an old key saved in Windows
     app = Flask(__name__, instance_relative_config=True)
     folder = Path(app.instance_path)
     app.config.update(
