@@ -94,4 +94,5 @@ def test_backup_search_does_not_guess(groq_down, question):
 
 def test_english_without_groq_is_not_reported_as_no_answer(groq_down):
     with pytest.raises(RuntimeError):
-        search_guide("Can I repeat a course?")
+        search_guide("Where is the bus stop?")
+    assert search_guide("Can I repeat a course?")[0].article == 12

@@ -1,0 +1,17 @@
+{% macro source(s) %}{% if s %}<details class="source"><summary>{{ tr('دليل التسجيل، المادة','Registration guide, article') }} {{ s.article }}</summary>
+<blockquote lang="ar" dir="rtl">{{ s.quote }}</blockquote>{% if s.page %}<small>{{ tr('صفحة','Page') }} {{ s.page }}</small>{% endif %}</details>
+{% else %}<p class="muted">{{ tr('السبب من خطتك الدراسية','This reason comes from your study plan') }}</p>{% endif %}{% endmacro %}
+
+{% macro sections_table(sections) %}<div class="scroll"><table class="sections">
+<thead><tr><th>{{ tr('المادة','Course') }}</th><th>{{ tr('الشعبة','Section') }}</th><th>{{ tr('الساعات','Hours') }}</th><th>{{ tr('الوقت','Time') }}</th><th>{{ tr('القاعة والمقاعد','Room and seats') }}</th></tr></thead>
+<tbody>{% for s in sections %}<tr><td><b><bdi>{{ s.name }}</bdi></b><small><bdi>{{ s.course_code }}</bdi></small></td><td>{{ s.section_id }}</td><td>{{ s.credits }}</td>
+<td>{% for slot in s.meetings|groupby('start') %}{% for end in slot.list|groupby('end') %}<span class="time">{% for m in end.list %}{{ day_name(m.day) }}{{ tr('، ',', ') if not loop.last }}{% endfor %} <bdi>{{ clock(slot.grouper) }}–{{ clock(end.grouper) }}</bdi></span>{% endfor %}{% else %}{{ tr('بلا وقت محدد','No scheduled time') }}{% endfor %}</td>
+<td>{% if s.room %}<bdi>{{ s.room }}</bdi>{% else %}{{ tr('القاعة غير محددة','Room not listed') }}{% endif %}<small>{{ tr('المقاعد المتاحة:','Free seats:') }} {{ s.seats if s.seats is not none else tr('غير منشورة','not published') }}</small></td></tr>{% endfor %}</tbody></table></div>{% endmacro %}
+
+{% macro calendar(week, sections) %}{% if week %}
+<div class="scroll"><div class="week" style="--hours:{{ week.hours|length }};--days:{{ week.days|length }}">
+<div class="clock"><b></b><div>{% for h in week.hours %}<span>{{ '%02d:00'|format(h) }}</span>{% endfor %}</div></div>
+{% for day,events in week.days %}<div class="day"><b>{{ day_name(day) }}</b><div>
+{% for e in events %}<div class="event c{{ e.color }}" style="top:{{ e.top }}%;height:{{ e.height }}%" title="{{ e.section.name }} {{ clock(e.start) }}–{{ clock(e.end) }}"><strong><bdi>{{ e.section.name }}</bdi></strong><span><bdi>{{ clock(e.start) }}–{{ clock(e.end) }}</bdi></span></div>{% endfor %}
+</div></div>{% endfor %}</div></div>{% endif %}
+{% for s in sections if not s.meetings %}<p class="muted"><bdi>{{ s.name }}</bdi>: {{ tr('بلا وقت محدد، ولا تتعارض مع شيء','no scheduled time, so it conflicts with nothing') }}</p>{% endfor %}{% endmacro %}

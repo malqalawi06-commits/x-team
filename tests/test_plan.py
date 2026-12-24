@@ -120,7 +120,38 @@ def test_unknown_code_is_never_corrected_silently(catalog):
     assert record.courses[0].code == "191OO111OO"  # the original is not changed
 
     other = apply_answers(record, {"row:0:code": NOT_IN_PLAN}, catalog)
-    assert other.courses[0].status == CourseStatus.UNCLEAR
+    assert other.courses[0].outside_catalog and other.courses[0].status == "completed"
+    unreadable = build_record([row(code="191OO111OO", credits="?")], catalog)
+    other = apply_answers(unreadable, {"row:0:code": NOT_IN_PLAN}, catalog)
+    assert other.courses[0].status == CourseStatus.UNCLEAR  # its hours are not guessed
+
+
+def pdf(lines):
+    document = pymupdf.open()
+    page = document.new_page()
+    for i, line in enumerate(lines):
+        for j, cell in enumerate(line):
+            page.insert_text((40 + 110 * j, 60 + 22 * i), cell, fontsize=9)
+    return document.tobytes()
+
+
+def test_an_english_layout_without_table_borders(catalog):
+    record = read_plan(pdf([
+        ["Course", "Title", "Credits", "Grade", "Term"],
+        ["1910011100", "Programming", "3", "B+", "2024-1"],
+        ["191OO11101", "Lab", "1", "A", "2024-1"],
+        ["1910011110", "OOP", "3", "", "2024-2"],
+        ["Cumulative GPA: 3.40"],
+    ]), "plan.pdf", catalog)
+    assert [(c.code, c.grade) for c in record.courses][::2] == [
+        ("1910011100", "B+"), ("1910011110", None)]
+    assert ids(record) == ["row:1:code", "row:2:grade", "lines"]
+    assert record.printed_gpa == 3.4
+
+
+def test_two_courses_on_one_line_are_not_guessed(catalog):
+    with pytest.raises(BadFile):
+        read_plan(pdf([["1910011100", "A", "1910011101", "B"]] * 3), "plan.pdf", catalog)
 
 
 def test_repeat_in_another_term_is_kept_but_two_grades_in_one_term_is_a_question(catalog):

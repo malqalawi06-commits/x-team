@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_parts.html" import sections_table, calendar %}
+{% block title %}{{ tr('اسأل المرشد','Ask an advisor') }}{% endblock %}
+{% block content %}
+<h1>{{ tr('اسأل المرشد','Ask an advisor') }}</h1>
+<p class="lead">{{ tr('يرد عليك مرشد أكاديمي من جامعتك، لا الذكاء الاصطناعي.','An academic advisor at your university replies, not AI.') }}</p>
+{% if waiting %}<section class="card"><h2>{{ tr('سؤالك ينتظر الرد','Your question is waiting for a reply') }}</h2><p class="said" dir="auto">{{ waiting.note }}</p>
+<p class="muted">{{ tr('أُرسل مع جدول من','Sent with a schedule of') }} {{ hours_text(waiting.sections|sum(attribute='credits')) }} · <bdi>{{ waiting.created_at }} UTC</bdi></p>
+<form method="post" action="{{ url_for('advisor.withdraw') }}"><button class="second">{{ tr('سحب السؤال','Withdraw the question') }}</button></form></section>
+{% elif not sections %}<section class="card empty"><h2>{{ tr('اعتمد جدولًا أولًا','Adopt a schedule first') }}</h2><p>{{ tr('يُرسل سؤالك مع الجدول الذي اعتمدته، ليجيبك المرشد بناءً عليه.','Your question goes with the schedule you adopted, so the advisor can answer about it.') }}</p><a class="btn" href="{{ url_for('planning.schedules') }}">{{ tr('إلى جدولي','Go to my schedule') }}</a></section>
+{% else %}<form method="post" class="card" data-busy="{{ tr('نرسل سؤالك…','Sending your question…') }}">
+<label>{{ tr('التخصص','Major') }}<input name="major" dir="auto" maxlength="60" required value="{{ major }}"></label>
+<label>{{ tr('ملاحظتك للمرشد','Your note to the advisor') }}<textarea name="note" dir="auto" maxlength="1000" required placeholder="{{ tr('هل هذا الجدول مناسب لي؟ أريد أن أتخرج في موعدي.','Does this schedule suit me? I want to graduate on time.') }}"></textarea></label>
+<p class="muted">{{ tr('يرى المرشد هذا التخصص والملاحظة والجدول أدناه فقط. لا يظهر له اسمك أو رقمك الجامعي أو علاماتك، فلا تكتبها في الملاحظة.','The advisor sees only this major, your note and the schedule below. Your name, university number and grades are not shown, so leave them out of the note.') }}</p>
+<button>{{ tr('إرسال إلى المرشدين','Send to the advisors') }}</button></form>
+{{ sections_table(sections) }}{{ calendar(week(sections),sections) }}{% endif %}
+{% for r in answered %}{% if loop.first %}<h2>{{ tr('الردود','Replies') }}</h2>{% endif %}<article class="card"><p class="muted">{{ tr('سألت','You asked') }} · <bdi>{{ r.created_at }} UTC</bdi></p><p class="said" dir="auto">{{ r.note }}</p>
+<h3>{{ tr('رد المرشد','The advisor replied') }}</h3><p class="said reply" dir="auto">{{ r.reply }}</p>
+<details><summary>{{ tr('الجدول المرسل','The schedule you sent') }}</summary>{{ sections_table(r.sections) }}</details></article>{% endfor %}
+<p>{{ tr('سؤالك عن قاعدة تسجيل؟','Is it about a registration rule?') }} <a class="link" href="{{ url_for('pages.guide') }}">{{ tr('ابحث في دليل التسجيل','Search the registration guide') }}</a></p>
+{% endblock %}

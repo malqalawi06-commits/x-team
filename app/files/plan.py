@@ -9,21 +9,22 @@ from difflib import SequenceMatcher
 import pymupdf
 
 from ..ai.privacy import normalise
+from ..i18n import NOT_IN_PLAN, ROWS_CHECKED, STUDYING, tr
 from ..models import Course, CourseStatus, Question, StudentRecord, TakenCourse
 from .tables import BadFile
 
 GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F", "W", "I", "P"]
-STUDYING = "تدرس"
-NOT_IN_PLAN = "ليست أي مادة من هذه"
 
 # Table headings, in normalised spelling.
 _COLUMNS = {
-    "code": ("code", "رمز الماده", "رقم الماده"),
-    "name": ("اسم الماده",),
-    "credits": ("الساعات", "الساعات المعتمده"),
-    "grade": ("التقدير", "العلامه"),
-    "term": ("الفصل",),
+    "code": ("code", "course code", "course no", "course no.", "course number", "course",
+             "الرمز", "رمز الماده", "رقم الماده"),
+    "name": ("name", "course name", "title", "course title", "اسم الماده", "الماده"),
+    "credits": ("credits", "credit hours", "hours", "cr", "cr.", "الساعات", "الساعات المعتمده"),
+    "grade": ("grade", "mark", "التقدير", "العلامه"),
+    "term": ("term", "semester", "الفصل", "الفصل الدراسي"),
 }
+_NEEDED = {"code", "grade"}  # a plan may leave out the other columns
 _ARABIC_GRADES = str.maketrans("ابجده", "ABCDF")
 _LOOKALIKES = str.maketrans("OoQIlSB", "0001158")
 
@@ -31,22 +32,29 @@ _LOOKALIKES = str.maketrans("OoQIlSB", "0001158")
 def read_plan(data: bytes, filename: str, catalog: list[Course]) -> StudentRecord:
     """Read a PDF plan. Images and scanned PDFs are not supported yet."""
     if not catalog:
-        raise BadFile("لم ترفع دائرة التسجيل دليل المواد بعد")
+        raise BadFile(tr("لم ترفع دائرة التسجيل فهرس المواد بعد",
+                         "The registration office has not uploaded the course catalog yet"))
     if not data.startswith(b"%PDF"):
         if data.startswith((b"\x89PNG", b"\xff\xd8")):
             raise NotImplementedError("read_plan: images")
         if data.lstrip(b"\xef\xbb\xbf \r\n\t").startswith(b"<"):
             # The university site saves reports as .aspx, even its error pages.
-            raise BadFile("هذا الملف صفحة ويب ولا توجد خطة بداخله. افتح الخطة في موقع "
-                          "الجامعة ونزّلها من جديد، أو احفظها PDF")
-        raise BadFile("ارفع الخطة كملف PDF أو صورة")
+            raise BadFile(tr(
+                "هذا الملف صفحة ويب ولا توجد خطة بداخله. افتح الخطة في موقع الجامعة ونزّلها "
+                "من جديد، أو احفظها PDF",
+                "This file is a web page with no study plan in it. Open the plan on the "
+                "university site and download it again, or save it as a PDF"))
+        raise BadFile(tr("نوع الملف غير مدعوم. ارفع خطتك كملف PDF أو صورة PNG أو JPG",
+                         "This file type is not supported. Upload a PDF, PNG or JPG"))
     try:
         with pymupdf.open(stream=data, filetype="pdf") as document:
             if document.needs_pass:
-                raise BadFile("الملف محمي بكلمة مرور")
+                raise BadFile(tr("الملف محمي بكلمة مرور. احفظ نسخة بدونها",
+                                 "The file has a password. Save a copy without one"))
             pages = [(page.get_text("words"), page.find_tables().tables) for page in document]
     except (pymupdf.FileDataError, pymupdf.EmptyFileError, RuntimeError):
-        raise BadFile("الملف تالف ولا يمكن فتحه") from None
+        raise BadFile(tr("الملف تالف ولا يمكن فتحه. نزّله من جديد وجرّب",
+                         "The file is damaged and cannot be opened. Download it again")) from None
     if not any(words for words, _ in pages):
         raise NotImplementedError("read_plan: scanned PDF")
 
@@ -59,10 +67,16 @@ def read_plan(data: bytes, filename: str, catalog: list[Course]) -> StudentRecor
                     columns = heading
                 elif columns and len(cells) > max(columns.values()):
                     rows.append({key: cells[i] for key, i in columns.items()})
+    by_line = not rows
+    rows = rows or _read_lines(pages, catalog)
     if not rows:
-        raise BadFile("لم أجد جدول المواد في هذا الملف")
+        raise BadFile(tr("لم نجد جدول مواد في هذا الملف. تأكد أنه خطتك الدراسية، أو أدخل موادك يدويًا",
+                         "We found no course table in this file. Check that it is your study "
+                         "plan, or enter your courses by hand"))
 
     record = build_record(rows, catalog)
+    if by_line:
+        record.questions.append(check_rows_question("lines"))
     record.printed_gpa, record.printed_hours = _printed_totals([w for w, _ in pages])
     return record
 
@@ -86,13 +100,54 @@ def _cell_text(words, box) -> str:
     return " ".join(w[4] for w in sorted(inside, key=lambda w: (round(w[1] / 5), -w[0])))
 
 
+def check_rows_question(ident: str) -> Question:
+    """For a reading that is less certain, so the student compares every row."""
+    return Question(
+        id=ident, options=[ROWS_CHECKED],
+        text="قرأنا هذا الملف بدقة أقل من المعتاد. قارن كل صف بخطتك، وأضف أي مادة ناقصة.",
+        text_en="This file was harder to read than usual. Compare every row with your plan "
+                "and add any missing course.")
+
+
+def _read_lines(pages, catalog) -> list[dict[str, str]]:
+    """For a plan without table borders: one course on each line, found by its code.
+
+    Two codes on one line are ambiguous, so such a page is not read at all.
+    """
+    known = {course.code for course in catalog}
+    grades = {*GRADES, STUDYING}
+    rows = []
+    for words, _ in pages:
+        lines: dict[int, list] = {}
+        for word in words:
+            lines.setdefault(round((word[1] + word[3]) / 2 / 5), []).append(word)
+        for line in lines.values():
+            texts = [normalise(w[4]).strip() for w in sorted(line, key=lambda w: w[0])]
+            codes = [i for i, text in enumerate(texts)
+                     if len(text) >= 4 and text.upper().translate(_LOOKALIKES) in known]
+            if len(codes) > 1:
+                return []
+            if not codes:
+                continue
+            code = texts.pop(codes[0])
+            marks = {clean_grade(t) for t in texts} & grades
+            hours = [t for t in texts if re.fullmatch(r"\d", t)]
+            terms = [t for t in texts if re.fullmatch(r"\d{4}-[12Ss]", t)]
+            row = {"code": code, "grade": marks.pop() if len(marks) == 1 else "",
+                   "term": terms[0] if len(terms) == 1 else ""}
+            if len(hours) == 1:
+                row["credits"] = hours[0]
+            rows.append(row)
+    return rows if len(rows) > 1 else []
+
+
 def _find_columns(cells: list[str]) -> dict[str, int] | None:
     """Where each column is, if this row is the table's heading."""
     texts = [normalise(cell).lower().strip() for cell in cells]
     found = {
         key: i for i, text in enumerate(texts) for key, names in _COLUMNS.items() if text in names
     }
-    return found if len(found) == len(_COLUMNS) else None
+    return found if _NEEDED <= found.keys() else None
 
 
 def _printed_totals(pages) -> tuple[float | None, int | None]:
@@ -102,10 +157,15 @@ def _printed_totals(pages) -> tuple[float | None, int | None]:
         for word in words:
             lines.setdefault(round((word[1] + word[3]) / 2 / 5), []).append(word)
         for line in lines.values():
-            text = normalise(" ".join(w[4] for w in sorted(line, key=lambda w: -w[0])))
-            if found := re.search(r"المعدل التراكمي\s*:?\s*(\d\.\d+)", text):
+            line.sort(key=lambda w: w[0])
+            arabic = normalise(" ".join(w[4] for w in reversed(line)))
+            english = normalise(" ".join(w[4] for w in line)).lower()
+            if found := (re.search(r"المعدل التراكمي\s*:?\s*(\d\.\d+)", arabic)
+                         or re.search(r"\bgpa\b\s*:?\s*(\d\.\d+)", english)):
                 gpa = float(found[1])
-            if found := re.search(r"المنجزه\s*:?\s*(\d+)\b", text):
+            if found := (re.search(r"المنجزه\s*:?\s*(\d+)\b", arabic)
+                         or re.search(r"(?:completed|earned)(?: credit)? hours\s*:?\s*(\d+)\b",
+                                      english)):
                 hours = int(found[1])
     return gpa, hours
 
@@ -122,15 +182,17 @@ def build_record(rows: list[dict[str, str]], catalog: list[Course]) -> StudentRe
     courses: list[TakenCourse] = []
     questions: list[Question] = []
 
-    def ask(index: int, field: str, text: str, options: list[str]):
+    def ask(index: int, field: str, text: str, text_en: str, options: list[str]):
         courses[index].status = CourseStatus.UNCLEAR
-        questions.append(Question(id=f"row:{index}:{field}", text=text, options=options))
+        questions.append(Question(id=f"row:{index}:{field}", text=text, text_en=text_en,
+                                  options=options))
 
     for row in rows:
         code = re.sub(r"\s", "", normalise(row["code"]))
         grade = clean_grade(row["grade"])
-        term = re.sub(r"\s", "", normalise(row["term"])).upper()
-        printed = normalise(row["credits"]).strip()
+        term = re.sub(r"\s", "", normalise(row.get("term", ""))).upper()
+        has_credits = "credits" in row  # some plans have no such column
+        printed = normalise(row.get("credits", "")).strip()
         if not (code or grade or printed):
             continue
         course = known.get(code)
@@ -141,11 +203,13 @@ def build_record(rows: list[dict[str, str]], catalog: list[Course]) -> StudentRe
                 options = [g for g in (courses[same].grade, grade) if g in GRADES]
                 courses[same].grade = None
                 ask(same, "grade", f"المادة {code} ({course.name}) مكررة في الفصل {term} "
-                    "بتقديرين. ما التقدير الصحيح؟", options)
+                    "بتقديرين. ما التقدير الصحيح؟",
+                    f"{code} ({course.name}) appears twice in {term} with two grades. "
+                    "Which one is right?", options)
             continue
 
         index = len(courses)
-        label = f"{code} ({course.name})" if course else code[:20] or "بلا رمز"
+        label = f"{code} ({course.name})" if course else code[:20] or "—"
         courses.append(TakenCourse(
             code=code[:20],
             name=course.name if course else "",
@@ -155,21 +219,28 @@ def build_record(rows: list[dict[str, str]], catalog: list[Course]) -> StudentRe
             term=term if re.fullmatch(r"\d{4}-[12S]", term) else None,
         ))
         if not course:
-            close = _close_courses(code, row["name"], catalog)
-            ask(index, "code", f"الرمز {label} غير موجود في دليل المواد. أي مادة تقصد؟",
+            close = _close_courses(code, row.get("name", ""), catalog)
+            ask(index, "code", f"الرمز {label} غير موجود في فهرس المواد. أي مادة تقصد؟",
+                f"The code {label} is not in the course catalog. Which course is it?",
                 [c.code for c in close] + [NOT_IN_PLAN])
-        elif printed != str(course.credits):
-            ask(index, "credits", f"ساعات المادة {label} في خطتك «{printed[:10]}» وفي دليل المواد "
-                f"{course.credits}. هل نعتمد دليل المواد؟", [str(course.credits)])
+        elif has_credits and printed != str(course.credits):
+            ask(index, "credits", f"ساعات المادة {label} في خطتك «{printed[:10]}» وفي فهرس المواد "
+                f"{course.credits}. اختر ساعات الفهرس إن كانت صحيحة.",
+                f"Your plan gives {label} «{printed[:10]}» hours. The catalog says "
+                f"{course.credits}. Choose the catalog hours if they are right.",
+                [str(course.credits)])
         if grade not in GRADES and grade != STUDYING:
-            ask(index, "grade", f"تقدير المادة {label} غير واضح. ما هو؟", GRADES + [STUDYING])
+            ask(index, "grade", f"تقدير المادة {label} غير واضح. ما هو؟",
+                f"The grade of {label} is not readable. What is it?", GRADES + [STUDYING])
 
     # Without its term, we cannot tell which attempt at a course is the last.
     codes = [c.code for c in courses]
     for index, course in enumerate(courses):
         if course.term is None and codes.count(course.code) > 1:
             ask(index, "term", f"في أي فصل أخذت المادة {course.code} ({course.name}) "
-                f"بتقدير {course.grade or 'غير واضح'}؟ اكتبه مثل 2025-1", [])
+                f"بتقدير {course.grade or 'غير واضح'}؟ اكتبه مثل 2025-1",
+                f"In which term did you take {course.code} ({course.name}) with "
+                f"{course.grade or 'an unclear grade'}? Write it like 2025-1", [])
     return StudentRecord(courses=courses, questions=questions)
 
 
@@ -200,7 +271,8 @@ def apply_answers(
     """Put answers ({question id: answer}) into the record. Then calculate_totals.
 
     Raises BadFile, with a message for the student, if an answer cannot be used.
-    A course answered with NOT_IN_PLAN stays UNCLEAR, so no rule counts it.
+    A course answered with NOT_IN_PLAN is kept as printed, outside the catalog. It
+    stays UNCLEAR if its credit hours could not be read.
     """
     record = record.model_copy(deep=True)
     known = {course.code: course for course in catalog}
@@ -209,7 +281,8 @@ def apply_answers(
         if not answer:
             continue
         if question.options and answer not in question.options:
-            raise BadFile(f"اختر إجابة من القائمة: {question.text}")
+            raise BadFile(tr(f"اختر إجابة من القائمة: {question.text}",
+                             f"Choose an answer from the list: {question.text_en}"))
         if found := re.fullmatch(r"row:(\d+):(\w+)", question.id):
             course = record.courses[int(found[1])]
             if found[2] == "code" and answer != NOT_IN_PLAN:
@@ -220,14 +293,18 @@ def apply_answers(
             elif found[2] == "term":
                 answer = normalise(answer).upper()
                 if not re.fullmatch(r"\d{4}-[12S]", answer):
-                    raise BadFile("اكتب الفصل مثل 2025-1")
+                    raise BadFile(tr("اكتب الفصل مثل 2025-1", "Write the term like 2025-1"))
                 course.term = answer
         question.answer = answer
 
     given = {question.id: question.answer for question in record.questions}
     for index, course in enumerate(record.courses):
         mine = {key: value for key, value in given.items() if key.startswith(f"row:{index}:")}
-        if mine and None not in mine.values() and NOT_IN_PLAN not in mine.values():
+        if mine and None not in mine.values():
+            if NOT_IN_PLAN in mine.values():
+                if not course.credits:
+                    continue
+                course.outside_catalog = True
             studying = mine.get(f"row:{index}:grade") == STUDYING or (
                 course.grade is None and f"row:{index}:grade" not in mine)
             course.status = CourseStatus.IN_PROGRESS if studying else CourseStatus.COMPLETED

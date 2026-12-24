@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_parts.html" import sections_table, calendar %}
+{% block title %}{{ tr('أسئلة الطلبة','Student questions') }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block content %}
+<h1>{{ tr('أسئلة الطلبة','Student questions') }} ({{ requests|length }})</h1>
+<p class="lead">{{ tr('تظهر الأسئلة لكل المرشدين، ويختفي السؤال عند أول رد. هوية الطالب غير معروضة.','Every advisor sees these. A question disappears after the first reply. The student is not identified.') }}</p>
+{% if not requests %}<section class="card empty"><h2>{{ tr('لا توجد أسئلة تنتظر الرد','No questions are waiting') }}</h2></section>{% endif %}
+<div class="options">{% for r in requests %}<article class="card option"><header><h2><bdi>{{ r.major }}</bdi> · {{ hours_text(r.sections|sum(attribute='credits')) }}</h2><small><bdi>{{ r.created_at }} UTC</bdi></small></header>
+<p class="said" dir="auto">{{ r.note }}</p>
+{% if r.sections|sum(attribute='credits')>18 %}<p class="notice">{{ tr('أكثر من 18 ساعة: يحتاج موافقة المرشد.','More than 18 hours: this needs advisor approval.') }}</p>{% endif %}
+{{ sections_table(r.sections) }}{{ calendar(week(r.sections),r.sections) }}
+<form method="post" action="{{ url_for('advisor.answer',request_id=r.id) }}"><label>{{ tr('ردك','Your reply') }}<textarea name="reply" dir="auto" maxlength="2000" required></textarea></label><button>{{ tr('إرسال الرد','Send reply') }}</button></form></article>{% endfor %}</div>
+{% endblock %}

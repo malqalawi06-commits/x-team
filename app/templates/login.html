@@ -1,10 +1,9 @@
 {% extends "base.html" %}
-{% block title %}تسجيل الدخول{% endblock %}
+{% block title %}{{ tr('تسجيل الدخول','Log in') }}{% endblock %}
 {% block content %}
-<h1>تسجيل الدخول</h1>
-<form method="post">
-  <label>الرقم <input name="number" autocomplete="username" required></label>
-  <label>كلمة المرور <input name="password" type="password" autocomplete="current-password" required></label>
-  <button>دخول</button>
-</form>
+<form method="post" class="card narrow"><h1>{{ tr('تسجيل الدخول','Log in') }}</h1>
+<label>{{ tr('الرقم الجامعي','University number') }}<input name="number" dir="ltr" autocomplete="username" required value="{{ number }}"></label>
+<label>{{ tr('كلمة المرور','Password') }}<input name="password" dir="ltr" type="password" autocomplete="current-password" required></label>
+<button>{{ tr('دخول','Log in') }}</button>
+<p>{{ tr('ليس لديك حساب؟','No account yet?') }} <a class="link" href="{{ url_for('auth.signup') }}">{{ tr('أنشئ حسابًا','Create one') }}</a></p></form>
 {% endblock %}

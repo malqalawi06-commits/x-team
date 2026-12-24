@@ -1,6 +1,16 @@
 import pytest
 
+from werkzeug.security import generate_password_hash
+
 from app import create_app
+from app.routes import auth
+
+
+@pytest.fixture(autouse=True)
+def quick_passwords(monkeypatch):
+    """Real password hashing is slow on purpose. The tests do not need that."""
+    monkeypatch.setattr(auth, "generate_password_hash",
+                        lambda password: generate_password_hash(password, "pbkdf2:sha256:1"))
 
 
 @pytest.fixture

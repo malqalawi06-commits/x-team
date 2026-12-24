@@ -1,8 +1,8 @@
 import pytest
 
-from app.models import (Course, Meeting, Requirement, ScheduleRequest, Section,
+from app.models import (Course, Day, Meeting, Requirement, ScheduleRequest, Section,
                         StudentRecord, TakenCourse, Wishes)
-from app.rules.checker import check_eligibility, check_schedule
+from app.rules.checker import check_eligibility, check_schedule, rule_report
 from app.rules.scheduler import build_schedules
 from app.rules.totals import calculate_totals
 
@@ -88,7 +88,8 @@ def test_repeats_exemptions_and_withdrawals():
 
 def wishes(**kwargs):
     return Wishes(target_hours=None, earliest_start=None, latest_end=None, free_days=[],
-                  wanted_courses=[], avoided_courses=[]).model_copy(update=kwargs)
+                  wanted_courses=[], avoided_courses=[],
+                   avoid_difficult=False).model_copy(update=kwargs)
 
 
 def test_deterministic_conditions_and_preferences():
@@ -96,7 +97,7 @@ def test_deterministic_conditions_and_preferences():
     t[0].meetings = [meeting(510)]
     t[1].meetings = [meeting(600)]
     request = ScheduleRequest(conditions=wishes(earliest_start="09:00", wanted_courses=["Course 1"]),
-                              preferences=wishes(free_days=["sun"], target_hours=12),
+                              preferences=wishes(free_days=[Day.SUN], target_hours=12),
                               not_understood=[])
     result = build_schedules(request, r, c, t)
     assert result == build_schedules(request, r, c[::-1], t[::-1])
@@ -131,22 +132,29 @@ def test_graduation_exception_needs_evidence():
 
     request = ScheduleRequest(conditions=wishes(target_hours=6), preferences=wishes(),
                               not_understood=[])
-    assert not build_schedules(request, r, c, t).schedules
+    result = build_schedules(request, r, c, t)
+    assert [s.total_hours for s in result.schedules] == [6]
+    r.completed_hours = 100  # not graduating any more
+    result = build_schedules(request, r, c, t)
+    assert not result.schedules and "12" in result.message
 
 
-def test_website_shows_basic_load_rules_only():
-    record, catalog, timetable = sample(7)
-    record.gpa = 3.5
-    request = ScheduleRequest(conditions=wishes(target_hours=21), preferences=wishes(),
+@pytest.mark.parametrize("target, gpa, hours, approval", [
+    (21, 3.0, 21, True), (19, 3.5, 18, False), (21, 2.99, 18, False), (24, 4.0, 18, False),
+    (18, 4.0, 18, False), (24, 1.9, 12, False),
+])
+def test_overload_is_flagged_and_never_treated_as_approved(target, gpa, hours, approval):
+    record, catalog, timetable = sample(8)
+    record.gpa = gpa
+    request = ScheduleRequest(conditions=wishes(target_hours=target), preferences=wishes(),
                               not_understood=[])
     result = build_schedules(request, record, catalog, timetable)
-    assert result.schedules[0].total_hours == 18
-    assert "الحد الأعلى المسموح هو 18 ساعة" in result.message
-    quotes = {source.article: source.quote for source in result.schedules[0].sources}
-    assert "12 ساعة" in quotes[3]
-    assert "18 ساعة" in quotes[4]
-    assert "تخرج" not in quotes[3]
-    assert "موافقة" not in quotes[4]
+    best = result.schedules[0]
+    assert (best.total_hours, best.needs_advisor_approval) == (hours, approval)
+    assert bool(result.message) == (hours != target)
+    assert bool(check_schedule(best.sections, record, catalog, timetable)) == approval
+    load = next(c for c in rule_report(best.sections, record, catalog, timetable) if c.rule == "R4")
+    assert load.status == ("pending" if approval else "ok")
 
 
 @pytest.mark.parametrize("printed_hours", [0, 6])
@@ -183,3 +191,53 @@ def test_printed_gpa_and_hours_are_reviewed_independently(printed_hours):
     assert [q.id for q in record.questions] == (
         ["rules-gpa", "rules-hours"] if printed_hours == 6 else ["rules-gpa"]
     )
+
+
+def test_a_group_is_not_filled_beyond_its_hours():
+    r, c, t = sample(6)
+    r.requirements = [Requirement(name="electives", required_hours=9, printed_hours=6,
+                                  course_codes=["0", "1", "2"])]
+    assert "R7" in [v.rule for v in check_schedule(t[:4], r, c, t)]
+    request = ScheduleRequest(conditions=wishes(), preferences=wishes(), not_understood=[])
+    for schedule in build_schedules(request, r, c, t).schedules:
+        assert sum(s.course_code in "012" for s in schedule.sections) == 1
+
+
+def test_a_corequisite_in_progress_is_conditional():
+    r, c, t = sample()
+    c[0].corequisites = ["X"]
+    r.courses = [taken("X", None, status="in_progress")]
+    first = check_eligibility(r, c, t)[0]
+    assert first.conditional and first.waiting_on == ["X"]
+    assert not check_schedule(t, r, c, t)
+
+
+def test_an_impossible_request_says_which_condition_to_drop():
+    r, c, t = sample()
+    t[0].meetings = [Meeting(day="thu", start=600, end=660)]
+    request = ScheduleRequest(
+        conditions=wishes(free_days=[Day.THU], earliest_start="09:00"), preferences=wishes(),
+        not_understood=[])
+    result = build_schedules(request, r, c, t)
+    assert not result.schedules and len(result.suggestions) == 1
+    assert "الخميس" in result.suggestions[0]
+
+
+def test_an_unclear_course_in_a_condition_is_never_ignored():
+    r, c, t = sample()
+    request = ScheduleRequest(conditions=wishes(avoided_courses=["Chemistry"]),
+                              preferences=wishes(), not_understood=[])
+    result = build_schedules(request, r, c, t)
+    assert not result.schedules and "Chemistry" in result.message
+
+
+def test_avoid_difficult_courses():
+    r, c, t = sample(5)
+    c[0].difficulty = 5
+    hard = ScheduleRequest(conditions=wishes(avoid_difficult=True), preferences=wishes(),
+                           not_understood=[])
+    assert all(s.difficult_courses == 0 for s in build_schedules(hard, r, c, t).schedules)
+    soft = ScheduleRequest(conditions=wishes(target_hours=15),
+                           preferences=wishes(avoid_difficult=True), not_understood=[])
+    best = build_schedules(soft, r, c, t).schedules[0]
+    assert best.difficult_courses == 1 and best.unmet_preferences

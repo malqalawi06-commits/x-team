@@ -1,12 +1,19 @@
 {% extends "base.html" %}
-{% block title %}بيانات الفصل{% endblock %}
-{% block content %}<h1>بيانات الفصل</h1>
-<p>ارفع الفهرس ثم جدول الشعب. عند تغيير الفهرس يلزم تحديث الجدول وإعادة تأكيد الخطط.</p>
-<div class="grid"><article>المواد<strong>{{ courses|length }}</strong></article>
-<article>الشعب<strong>{{ sections|length }}</strong></article>
-<article>بلا وقت محدد<strong>{{ sections|rejectattr('meetings')|list|length }}</strong></article>
-<article>شعب ممتلئة<strong>{{ sections|selectattr('seats','equalto',0)|list|length }}</strong></article></div>
-{% for key,title in [('catalog','١ • فهرس المواد'),('timetable','٢ • جدول الشعب')] %}
-<form method="post" class="panel row" enctype="multipart/form-data"><label>{{ title }} (CSV)
-<input type="file" name="{{ key }}" accept=".csv" required></label><button>رفع الملف</button></form>
-{% endfor %}{% endblock %}
+{% block title %}{{ tr('بيانات الفصل','Semester data') }}{% endblock %}
+{% block content %}
+<h1>{{ tr('بيانات الفصل','Semester data') }}</h1>
+<p class="lead">{{ tr('ارفع فهرس المواد ثم جدول الشعب. الملف المرفوض لا يغيّر البيانات الحالية.','Upload the course catalog, then the timetable. A rejected file never changes the current data.') }}</p>
+{% set untimed=sections|rejectattr('meetings')|list|length %}
+<div class="grid">
+{% for key,title,at,count,unit,columns,ready in [
+('catalog',tr('1. فهرس المواد','1. Course catalog'),catalog_at,courses|length,tr('مادة','courses'),'code, name, credits, prerequisites, difficulty',true),
+('timetable',tr('2. جدول الشعب','2. Timetable'),timetable_at,sections|length,tr('شعبة','sections'),'code, section, name, credits, days, start, end',courses)] %}
+<form method="post" class="card" enctype="multipart/form-data" data-busy="{{ tr('نتحقق من الملف…','Checking the file…') }}"><h2>{{ title }}</h2>
+<p>{% if count %}<span class="tag good">{{ tr('منشور','Published') }}</span> {{ count }} {{ unit }}<br><small>{{ tr('آخر تحديث','Last updated') }} <bdi>{{ at }} UTC</bdi></small>{% else %}<span class="tag warn">{{ tr('غير مرفوع','Not uploaded') }}</span>{% endif %}</p>
+{% if ready %}<label>{{ tr('ملف CSV','CSV file') }}<span class="file"><input type="file" name="{{ key }}" accept=".csv" required><span class="btn second">{{ tr('اختر ملفًا','Choose a file') }}</span> <bdi data-file>{{ tr('لم تختر ملفًا بعد','No file chosen yet') }}</bdi></span><small>{{ tr('الأعمدة المطلوبة:','Required columns:') }} <bdi dir="ltr">{{ columns }}</bdi></small></label>
+{% if key=='catalog' and count %}<p class="notice">{{ tr('فهرس جديد يزيل جدول الشعب الحالي، ويطلب من الطلبة تأكيد سجلاتهم من جديد.','A new catalog removes the current timetable and asks students to confirm their records again.') }}</p>{% endif %}
+<button>{{ tr('استبدال الملف','Replace file') if count else tr('رفع الملف','Upload file') }}</button>
+{% else %}<p class="muted">{{ tr('ارفع فهرس المواد أولًا.','Upload the course catalog first.') }}</p>{% endif %}</form>{% endfor %}</div>
+{% if sections %}<div class="stats"><div><span>{{ tr('شعب بلا وقت محدد','Sections with no time') }}</span><b>{{ untimed }}</b></div><div><span>{{ tr('شعب ممتلئة','Full sections') }}</span><b>{{ sections|selectattr('seats','equalto',0)|list|length }}</b></div><div><span>{{ tr('شعب مقاعدها غير منشورة','Sections with unknown seats') }}</span><b>{{ sections|selectattr('seats','none')|list|length }}</b></div></div>{% endif %}
+{% if notes %}<section class="card"><h2>{{ tr('ملاحظات على الملفات المقبولة','Notes on the accepted files') }}</h2><ul>{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></section>{% endif %}
+{% endblock %}

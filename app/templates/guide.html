@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}اسأل الدليل{% endblock %}
+{% block title %}{{ tr('دليل التسجيل','Registration guide') }}{% endblock %}
 {% block content %}
-<h1>اسأل دليل التسجيل</h1>
-<p>اطرح سؤالك بالعربية أو الإنجليزية. نعرض مقتطفات من دليل المسابقة للقواعد الأساسية في الفصل الرئيسي.</p>
-<form method="post" class="panel row"><label>سؤالك<input dir="auto" maxlength="500" name="question" required value="{{ question }}" placeholder="متى يُرفع الإنذار الأكاديمي؟"></label><button>بحث في الدليل</button></form>
-{% if sources==[] %}<p class="notice">لا توجد إجابة في دليل التسجيل ضمن القواعد المعروضة لهذا السؤال. يرجى مراجعة دائرة القبول والتسجيل.</p>{% endif %}
-{% for s in sources or [] %}<article><h2>المادة {{ s.article }} {% if s.page %}· صفحة {{ s.page }}{% endif %}</h2><blockquote>{{ s.quote }}</blockquote></article>{% endfor %}
+<h1>{{ tr('ابحث في دليل التسجيل','Search the registration guide') }}</h1>
+<form method="post" class="card" data-busy="{{ tr('نبحث في الدليل…','Searching the guide…') }}"><label>{{ tr('سؤالك بالعربية أو الإنجليزية','Your question in Arabic or English') }}<input dir="auto" name="question" maxlength="500" required value="{{ question }}" placeholder="{{ tr('متى يُرفع الإنذار الأكاديمي؟','Can I repeat a course I passed with a C?') }}"></label><button>{{ tr('ابحث','Search') }}</button></form>
+{% if sources==[] %}<section class="card empty"><h2>{{ tr('لا توجد إجابة في دليل التسجيل','The registration guide has no answer') }}</h2><p>{{ tr('لا نخمّن الإجابات. راجع دائرة القبول والتسجيل بخصوص هذا السؤال.','We do not guess. Ask the admission and registration office about this.') }}</p></section>{% endif %}
+{% for s in sources or [] %}<article class="card"><h2>{{ tr('المادة','Article') }} {{ s.article }}{% if s.page %} · {{ tr('صفحة','page') }} {{ s.page }}{% endif %}</h2><blockquote lang="ar" dir="rtl">{{ s.quote }}</blockquote></article>{% endfor %}
+{% if sources and lang=='en' %}<p class="muted">The guide is written in Arabic, so the text is quoted exactly as it appears.</p>{% endif %}
 {% endblock %}

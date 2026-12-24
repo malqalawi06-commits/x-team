@@ -22,7 +22,8 @@ def save_for(app, number, value):
 
 
 def test_login_is_required(app):
-    for path in ("/plan", "/courses", "/schedule", "/admin/data"):
+    for path in ("/record/upload", "/record/review", "/courses", "/preferences",
+                 "/schedules", "/review", "/guide", "/admin/data"):
         assert app.test_client().get(path).location == "/login"
 
 
@@ -40,15 +41,16 @@ def test_roles_are_checked_on_the_server(login):
 def test_students_see_only_their_own_record(app, login):
     first, second = login("1"), login("2")
     save_for(app, "1", record("CS101"))
-    assert "CS101" in first.get("/plan").text
-    assert "CS101" not in second.get("/plan").text
+    assert "CS101" in first.get("/record/review").text
+    assert "CS101" not in second.get("/record/review", follow_redirects=True).text
 
 
 def test_nothing_is_used_before_confirmation(app, login):
     student = login("1")
     save_for(app, "1", record("CS101"))
-    assert student.get("/courses").location == "/plan"
-    student.post("/plan/confirm")
+    for path in ("/courses", "/preferences", "/schedules", "/review"):
+        assert student.get(path).location == "/record/review"
+    student.post("/record/review", data={"action": "confirm"})
     assert student.get("/courses").status_code == 200
 
 
@@ -64,6 +66,7 @@ def test_only_redacted_text_reaches_groq(app, monkeypatch):
     empty = {
         "target_hours": None, "earliest_start": None, "latest_end": None,
         "free_days": [], "wanted_courses": [], "avoided_courses": [],
+        "avoid_difficult": False,
     }
     answer = ScheduleRequest(conditions=empty, preferences=empty, not_understood=[])
 

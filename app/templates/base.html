@@ -1,18 +1,40 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head>
+<html lang="{{ lang }}" dir="{{ 'ltr' if lang=='en' else 'rtl' }}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}المرشد الذكي{% endblock %} · علامة تعجب</title>
+<title>{% block title %}{{ tr('الرئيسية','Home') }}{% endblock %} · Smart Registration Advisor</title>
 <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+<script defer src="{{ url_for('static',filename='app.js') }}"></script>
 </head><body>
-<header><div class="bar"><a class="brand" href="/">علامة تعجب <small>xTEAM</small></a>
-{% if g.user %}<nav>
-{% for endpoint,text in ([('admin.data','بيانات الفصل')] if g.user.role=='admin' else
-[('student.plan','خطتي'),('student.courses','المواد المتاحة'),('student.schedule','جدولي'),('student.guide','اسأل الدليل')]) %}
-<a href="{{ url_for(endpoint) }}" {% if request.endpoint==endpoint %}aria-current="page"{% endif %}>{{ text }}</a>
-{% endfor %}</nav><form action="/logout" method="post"><button class="ghost">خروج</button></form>{% endif %}
+<a class="skip" href="#main">{{ tr('انتقل إلى المحتوى','Skip to content') }}</a>
+<header class="top"><div class="bar">
+<a class="brand" href="/" dir="ltr">Smart Registration Advisor</a>
+<nav aria-label="{{ tr('القائمة الرئيسية','Main menu') }}">
+{% if g.user and g.user.role=='admin' %}
+<a href="{{ url_for('admin.data') }}" {% if request.endpoint=='admin.data' %}aria-current="page"{% endif %}>{{ tr('بيانات الفصل','Semester data') }}</a>
+{% elif g.user and g.user.role=='advisor' %}
+<a href="{{ url_for('advisor.inbox') }}" aria-current="page">{{ tr('أسئلة الطلبة','Student questions') }}</a>
+{% elif g.user %}
+{% for name,title,parts in [('record.review',tr('خطتي','My plan'),['record']),('planning.schedules',tr('جدولي','My schedule'),['planning']),('advisor.ask',tr('اسأل المرشد','Ask an advisor'),['advisor'])] %}
+<a href="{{ url_for(name) }}" {% if request.blueprint in parts %}aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}
+{% elif request.endpoint!='auth.login' %}
+<a href="{{ url_for('auth.login') }}">{{ tr('تسجيل الدخول','Log in') }}</a>
+{% endif %}
+</nav>
+<form method="post" action="{{ url_for('pages.language',lang='ar' if lang=='en' else 'en') }}"><input type="hidden" name="next" value="{{ request.path if request.method=='GET' else '/' }}"><button class="quiet" lang="{{ 'ar' if lang=='en' else 'en' }}">{{ 'العربية' if lang=='en' else 'English' }}</button></form>
+{% if g.user %}<form method="post" action="{{ url_for('auth.logout') }}"><button class="quiet">{{ tr('خروج','Log out') }}</button></form>{% endif %}
 </div></header>
-<main>
-{% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+{% if g.user and g.user.role=='student' and request.blueprint in ('record','planning') %}
+<nav class="steps" aria-label="{{ tr('خطوات التخطيط','Planning steps') }}"><ol>
+{% for s in journey(request.endpoint) %}
+<li class="{{ 'now' if s.current }} {{ 'done' if s.done }}">
+{% if s.open and not s.current %}<a href="{{ url_for(s.endpoint) }}">{% else %}<span {% if s.current %}aria-current="step"{% endif %}>{% endif %}
+<b>{% if s.done and not s.current %}✓{% else %}{{ s.number }}{% endif %}</b><i>{{ s.title }}</i>
+{% if s.open and not s.current %}</a>{% else %}</span>{% endif %}</li>
+{% endfor %}</ol></nav>
+{% endif %}
+<main id="main" class="{% block width %}{% endblock %}">
+{% for kind,message in get_flashed_messages(with_categories=true) %}<p class="notice {{ 'good' if kind=='success' }}" role="status">{{ message }}</p>{% endfor %}
 {% block content %}{% endblock %}
-<footer>علامة تعجب • للإرشاد فقط. ثبّت تسجيلك بنفسك في نظام الجامعة.</footer>
-</main></body></html>
+</main>
+<footer><p>{{ tr('هذا الموقع يساعدك على التخطيط فقط. ثبّت موادك بنفسك في نظام التسجيل بالجامعة.','This service only helps you plan. Register your courses yourself in the university system.') }}{% if g.user and g.user.role=='student' %} <a class="link" href="{{ url_for('pages.guide') }}">{{ tr('ابحث في دليل التسجيل','Search the registration guide') }}</a>{% endif %}</p></footer>
+</body></html>
