@@ -1,16 +1,25 @@
 {% extends "base.html" %}
-{% block title %}ماذا أستطيع أن آخذ؟{% endblock %}
+{% block title %}المواد المتاحة{% endblock %}
 {% block content %}
-<h1>ماذا أستطيع أن آخذ؟</h1>
-<table>
-  <tr><th>المادة</th><th>الحالة</th><th>السبب</th><th>المصدر</th></tr>
-  {% for item in results %}
-  <tr>
-    <td>{{ item.course_code }}</td>
-    <td>{{ 'غير مسموحة' if not item.allowed else 'مشروطة بالنجاح' if item.conditional else 'مسموحة' }}</td>
-    <td>{{ item.reason }}</td>
-    <td>المادة {{ item.source.article }}: «{{ item.source.quote }}»</td>
-  </tr>
-  {% endfor %}
-</table>
+<h1>ماذا أستطيع أن أسجّل؟</h1>
+<details><summary>المادة 12 من دليل المسابقة</summary>{{ repeat.quote }}</details>
+<p>الأهلية لا تضمن توافق موعد الشعبة مع باقي الجدول. تحتاج المواد المشروطة إلى نجاحك أولًا.</p>
+<a class="btn" href="/schedule">بناء الجدول ←</a>
+<details {% if focus %}open{% endif %}><summary>ماذا لو أجّلت مادة؟</summary>
+<form class="row panel" method="get"><label>اختر مادة لمقارنة اجتيازها بتأجيلها
+<select required name="focus"><option value="">اختر من المواد المتاحة</option>
+{% for item in results if item.allowed %}<option value="{{ item.course_code }}" {% if item.course_code==focus %}selected{% endif %}>{{ names[item.course_code] }}</option>{% endfor %}
+</select></label><button>اعرض الأثر</button></form>
+{% if focus %}
+<p>تشترط المواد التالية اجتياز <b>{{ names[focus] }}</b> وفق الفهرس (المادة 6).</p>
+<ul>{% for course in unlocked %}<li>{{ course.name }} • <bdi>{{ course.code }}</bdi></li>{% else %}<li>لا توجد مواد تعتمد عليها مباشرة.</li>{% endfor %}</ul>
+<p>تحقق أيضًا من بقية المتطلبات والساعات والطرح.</p>
+{% endif %}</details>
+{% for state,title in [('yes','متاحة'),('maybe','مشروطة بالنجاح'),('no','غير متاحة')] %}
+{% set items=[] %}{% for item in results %}{% if ('no' if not item.allowed else 'maybe' if item.conditional else 'yes')==state %}{% set _=items.append(item) %}{% endif %}{% endfor %}
+<details {% if state!='no' %}open{% endif %}><summary>{{ title }} · {{ items|length }}</summary>
+{% for item in items %}<article>
+<b>{{ names[item.course_code] }}</b> <bdi>{{ item.course_code }}</bdi> • {{ item.reason }}{% if item.offered_as %}<p>رموز مشابهة تحتاج مراجعة: {{ item.offered_as|join("، ") }}</p>{% endif %}
+<details><summary>المادة {{ item.source.article }} من الدليل</summary>{{ item.source.quote }}</details>
+</article>{% endfor %}</details>{% endfor %}
 {% endblock %}
