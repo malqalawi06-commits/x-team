@@ -61,6 +61,11 @@ def build_schedules(
     # Reachable credit totals for each suffix avoid exploring impossible loads.
     warning = probation(record)
     limit = 12 if warning else 18
+    load_sources = [
+        get_article(3, containing="لا يجوز أن يقل العبء"),
+        get_article(5, containing="تسجيل 12 ساعة") if warning else
+        get_article(4, containing="الحد الأعلى للعبء الدراسي للطالب غير الموضوع"),
+    ]
     target = hard.target_hours if hard.target_hours is not None else soft.target_hours
     ceiling = limit if hard.target_hours is None else min(limit, hard.target_hours)
     if hard.target_hours is None and target is not None:
@@ -88,11 +93,11 @@ def build_schedules(
                 return
             seen.add(key)
             reasons = [f"{s.course_code} — {eligible[s.course_code].reason}" for s in chosen]
-            articles = {3, 5 if warning else 4, 9, 11}
+            articles = {9, 11}
             articles.update(eligible[s.course_code].source.article for s in chosen)
             results.append(Schedule(sections=list(chosen), total_hours=hours,
                                     reasons=reasons, unmet_preferences=missed,
-                                    sources=[get_article(n) for n in sorted(articles)]))
+                                    sources=load_sources + [get_article(n) for n in sorted(articles)]))
             results.sort(key=lambda r: len(r.unmet_preferences))
             del results[3:]
             return
@@ -120,26 +125,26 @@ def build_schedules(
                                 else "لا توجد شعبة مطابقة للشروط")
                    for k in sorted(preferred - options.keys())]
     for hours in sorted(reachable[0], reverse=True):
-        if hours > ceiling or not hours or (hours < 12 and record.completed_hours + hours < 132):
+        if not 12 <= hours <= ceiling:
             continue
         visit(0, hours, 1 if warning else 2, required, unavailable)
         if results:
             message = None
             if target is not None and target != hours:
                 if target > limit:
-                    why = f"???? ?????? ??? ?????? ?????? {limit} ????"
+                    why = f"الحد الأعلى المسموح هو {limit} ساعة"
                     if warning:
-                        why = "??????? ????????? ???? 12 ???? ??????"
+                        why = "الإنذار الأكاديمي يفرض 12 ساعة بالضبط"
                 elif target < hours:
-                    why = "???? ?????? ????? ??????? 12 ????"
+                    why = "الحد الأدنى للعبء الدراسي 12 ساعة"
                 elif hours == available_hours:
-                    why = f"????? ????? ?????? ??????? ??? ????? ???????? ?????? ?? {hours} ???"
+                    why = f"مجموع ساعات المواد المؤهلة ذات الشعب المطابقة للشروط هو {hours} فقط"
                 else:
-                    why = "?? ???? ?????? ???? ??? ???????? ?????????? ??? ???????"
-                message = f"?????? {hours} ???? ?????? {target} ????? ??? {why}."
+                    why = "لا توجد تركيبة أقرب ضمن المواعيد والمتطلبات وحد الصعوبة"
+                message = f"المتاح {hours} ساعة والطلب {target} ساعة، لأن {why}."
             if soft.target_hours is not None and soft.target_hours != hours:
                 explanation = message if target == soft.target_hours else (
-                    f"?? ????? ???? {soft.target_hours} ???? ???? ??? ????? ???????")
+                    f"لم تتحقق رغبة {soft.target_hours} ساعة بسبب شرط العبء الدراسي")
                 for result in results:
                     result.unmet_preferences.append(explanation)
             return ScheduleResult(schedules=results, message=message)

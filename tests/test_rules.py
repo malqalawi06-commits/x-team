@@ -129,6 +129,25 @@ def test_graduation_exception_needs_evidence():
                                   printed_hours=0, course_codes=["0", "1"])]
     assert not check_schedule(t, r, c, t)
 
+    request = ScheduleRequest(conditions=wishes(target_hours=6), preferences=wishes(),
+                              not_understood=[])
+    assert not build_schedules(request, r, c, t).schedules
+
+
+def test_website_shows_basic_load_rules_only():
+    record, catalog, timetable = sample(7)
+    record.gpa = 3.5
+    request = ScheduleRequest(conditions=wishes(target_hours=21), preferences=wishes(),
+                              not_understood=[])
+    result = build_schedules(request, record, catalog, timetable)
+    assert result.schedules[0].total_hours == 18
+    assert "الحد الأعلى المسموح هو 18 ساعة" in result.message
+    quotes = {source.article: source.quote for source in result.schedules[0].sources}
+    assert "12 ساعة" in quotes[3]
+    assert "18 ساعة" in quotes[4]
+    assert "تخرج" not in quotes[3]
+    assert "موافقة" not in quotes[4]
+
 
 @pytest.mark.parametrize("printed_hours", [0, 6])
 def test_printed_hours_discrepancy(printed_hours):

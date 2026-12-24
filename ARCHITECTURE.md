@@ -35,8 +35,9 @@ The scheduler filters hard constraints, then searches feasible credit totals
 from highest to lowest up to the request and the unapproved limit. It prunes
 impossible credit sums, conflicts and excess difficulty. At the best feasible
 load it retains up to three schedules with the fewest preference violations.
-Every displayed schedule passes check_schedule. Only an explicit approval in
-check_schedule can validate overloads. No approval is inferred from a prompt.
+Every displayed schedule passes check_schedule. Website suggestions use the
+regular load limits and quote the applicable basic rules. The checker can
+evaluate graduation and overload exceptions for callers outside the website.
 
 The record has no graduation flag. Below 12 hours the checker requires evidence
 of outstanding requirement groups covered by the schedule and a total reaching
